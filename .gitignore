@@ -1,0 +1,47 @@
+# Unity : dossiers régénérés par l'éditeur
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Ll]ogs/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+
+# Réglages locaux de l'éditeur (contient le token du MCP Unity)
+/[Uu]serSettings/
+
+# Builds
+/[Bb]uild/
+/[Bb]uilds/
+/WebGL/
+
+# Fichiers générés par Unity pour l'IDE
+*.csproj
+*.sln
+*.slnx
+*.suo
+*.user
+*.userprefs
+*.pidb
+*.pdb
+*.mdb
+*.booproj
+*.svd
+*.opendb
+*.VC.db
+
+# Outillage local généré par le plugin MCP
+/.agent/
+
+# Site et serveur
+node_modules/
+/Web/server/data/
+.env
+.env.*
+
+# Archives de déploiement
+*.tar.gz
+
+# Système
+.DS_Store
+Thumbs.db
+desktop.ini

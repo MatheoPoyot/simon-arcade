@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Simon Arcade</title>
+  <meta name="description" content="Simon Arcade : le jeu de mémoire culte revisité en arcade néon, sur la borne du couloir MMI. Les spectateurs peuvent saboter la roue en direct.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Audiowide&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <nav id="nav"></nav>
+
+  <main class="wrap">
+    <div class="hero">
+      <div>
+        <h1><span class="l1">SIMON</span><span class="l2">ARCADE</span></h1>
+        <p class="lead">Mémorise la séquence de couleurs, puis reproduis-la au joystick… pendant que la roue <strong>tourne</strong>, <strong>permute</strong> ses couleurs et que les spectateurs la <strong>sabotent</strong> en direct.</p>
+        <div class="actions">
+          <a class="btn primary" href="/live">Saboter la borne</a>
+          <a class="btn" href="/leaderboard">Voir les scores</a>
+        </div>
+      </div>
+      <div class="wheel-wrap" aria-hidden="true">
+        <svg class="wheel-svg" id="wheel" viewBox="-2.9 -2.9 5.8 5.8"></svg>
+        <div class="hub" id="hub">OBSERVE</div>
+      </div>
+    </div>
+
+    <section id="concept">
+      <h2>Le concept</h2>
+      <div class="grid">
+        <div class="panel">
+          <h3>1. Observe</h3>
+          <p>La roue allume une séquence de couleurs. Chaque manche ajoute une note et accélère le tempo.</p>
+        </div>
+        <div class="panel">
+          <h3>2. Survis aux twists</h3>
+          <p>Avant ton tour, la roue peut pivoter ou échanger deux quadrants. Ce qui compte, c'est la <em>couleur</em>, pas la position !</p>
+        </div>
+        <div class="panel">
+          <h3>3. Rejoue vite</h3>
+          <p>Le chrono défile. Enchaîne les bonnes notes rapidement pour faire grimper le combo et multiplier tes points.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="fiche">
+      <h2>Fiche du jeu</h2>
+      <div class="grid">
+        <div class="panel">
+          <h3>Type de jeu</h3>
+          <ul class="facts">
+            <li><strong>Genre :</strong> jeu de mémoire / réflexe arcade (famille « Simon »)</li>
+            <li><strong>Caméra :</strong> écran fixe, vue de face, la roue au centre</li>
+            <li><strong>Commandes :</strong> joystick 4 directions + 1 bouton</li>
+            <li><strong>Partie :</strong> sans fin, difficulté croissante, 2 à 4 minutes</li>
+            <li><strong>Fin de partie :</strong> une erreur ou le chrono écoulé</li>
+            <li><strong>Joueurs :</strong> 1 ou 2 (Duo Classique)</li>
+          </ul>
+        </div>
+        <div class="panel">
+          <h3>Analyse du genre</h3>
+          <p>Les jeux de mémoire de séquences (le jouet électronique de 1978, les jeux de rythme, les mini-jeux mobiles « repeat the pattern ») partagent les mêmes codes : un écran unique, très peu d'éléments, des <strong>couleurs et des sons associés</strong> pour aider la mémoire, et une séquence qui s'allonge d'une note par manche.</p>
+          <p>Leur limite : on mémorise la <em>position</em>. Le twist de Simon Arcade casse cette habitude avec des rotations, des permutations et le sabotage des spectateurs, ce qui oblige à suivre la <em>couleur</em>.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="modes">
+      <h2>Les modes</h2>
+      <div class="grid" id="mode-grid"></div>
+    </section>
+
+    <section id="comment-jouer">
+      <h2>Comment jouer sur la borne</h2>
+      <div class="grid">
+        <div class="panel">
+          <ol class="steps">
+            <li>Choisis un mode avec le joystick, valide avec <strong>Start</strong> ou le <strong>bouton 1</strong>.</li>
+            <li>Observe la séquence pendant « OBSERVEZ BIEN ! ».</li>
+            <li>Pousse le joystick vers la couleur, dans l'ordre, avant la fin du chrono.</li>
+            <li>À la fin, entre tes 3 lettres pour entrer au tableau des scores.</li>
+          </ol>
+        </div>
+        <div class="panel">
+          <h3>Commandes</h3>
+          <div class="controls">
+            <span class="key">JOYSTICK</span><span class="key">START</span><span class="key">BOUTON 1</span><span class="key">BOUTON 2 = retour</span>
+          </div>
+          <p>Le <strong>bouton blanc</strong> maintenu ramène au menu de la borne. En <strong>Duo Classique</strong>, le joueur 2 utilise son propre joystick : les joueurs rejouent la même séquence chacun leur tour, le premier qui se trompe perd.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="equipe">
+      <h2>Le créateur</h2>
+      <div id="team-grid" style="max-width:520px"></div>
+    </section>
+
+    <section id="sabotage">
+      <div class="panel" style="text-align:center">
+        <h2>Tu n'es pas devant la borne ?</h2>
+        <p>Ouvre la page <strong>Live</strong> depuis ton téléphone : tous les spectateurs partagent une jauge d'énergie et peuvent faire tourner la roue, permuter les couleurs, accélérer le tempo ou plonger l'écran dans le noir… pendant que quelqu'un joue.</p>
+        <a class="btn primary" href="/live">Rejoindre le live</a>
+      </div>
+    </section>
+  </main>
+
+  <footer>Simon Arcade — Mathéo Poyot · SAÉ MMI Troyes · Jeu Unity WebGL sur borne Anatidae</footer>
+
+  <script src="/js/common.js"></script>
+  <script>
+    // Membres du groupe : modifier ici les noms et rôles
+    const TEAM = [
+      { name: 'Mathéo Poyot', role: 'Responsable de tout le projet : game design, développement Unity, direction artistique, sound design, site web et serveur temps réel', color: 'var(--cyan)' }
+    ];
+    document.getElementById('team-grid').innerHTML = TEAM.map(m => `
+      <div class="panel character" style="--c:${m.color}">
+        <div class="avatar">${escapeHtml(m.name.trim().charAt(0).toUpperCase() || '?')}</div>
+        <h3>${escapeHtml(m.name)}</h3>
+        <p>${escapeHtml(m.role)}</p>
+      </div>`).join('');
+
+    // Cartes des modes
+    const descriptions = {
+      ArcadeEvolution: 'Rounds 1-4 classiques, puis rotation, permutation et enfin chaos total.',
+      TurboBPM: 'Tempo doublé et chrono réduit dès le premier round. Points x1,5.',
+      ContinuousRotate: 'La roue pivote de 90° ou 180° à chaque manche, dès le round 1.',
+      ContinuousSwap: 'Deux quadrants échangent leur place à chaque manche.',
+      PureClassic: "Le Simon authentique, sans aucun twist. L'endurance de la mémoire.",
+      ClassicDuo: 'Deux joueurs, une seule séquence : chacun rejoue à son tour, le premier qui craque perd.'
+    };
+    document.getElementById('mode-grid').innerHTML = Object.entries(MODES).map(([id, m]) => `
+      <div class="panel mode-card" style="--c:${m.color}">
+        <span class="tag">${m.tag}</span>
+        <h3>${m.title}</h3>
+        <p>${descriptions[id]}</p>
+      </div>`).join('');
+
+    // Roue en arcs néon : mêmes rayons (1.08 → 2.38) et même espace (7°) que dans le jeu
+    const quads = buildWheel(document.getElementById('wheel'));
+
+    function buildWheel(svg) {
+      const NS = 'http://www.w3.org/2000/svg';
+      const colors = ['var(--red)', 'var(--cyan)', 'var(--yellow)', 'var(--green)'];
+      const centers = [-90, 0, 90, 180]; // haut, droite, bas, gauche (y vers le bas en SVG)
+      const rIn = 1.08, rOut = 2.38, half = 45 - 3.5;
+      const pt = (r, a) => `${(r * Math.cos(a * Math.PI / 180)).toFixed(4)} ${(r * Math.sin(a * Math.PI / 180)).toFixed(4)}`;
+
+      svg.innerHTML = `
+        <defs>
+          <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="0.06" result="b"/>
+            <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+          <filter id="glowStrong" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="0.2" result="b"/>
+            <feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+        <circle r="2.62" fill="none" stroke="#5a8cff" stroke-opacity="0.45" stroke-width="0.03" filter="url(#glow)"/>
+        <circle r="0.78" fill="none" stroke="var(--cyan)" stroke-width="0.05" filter="url(#glow)"/>`;
+
+      const spin = document.createElementNS(NS, 'g');
+      spin.setAttribute('class', 'spin');
+      svg.appendChild(spin);
+
+      return centers.map((c, i) => {
+        const a0 = c - half, a1 = c + half;
+        const path = document.createElementNS(NS, 'path');
+        path.setAttribute('d', `M ${pt(rOut, a0)} A ${rOut} ${rOut} 0 0 1 ${pt(rOut, a1)} L ${pt(rIn, a1)} A ${rIn} ${rIn} 0 0 0 ${pt(rIn, a0)} Z`);
+        path.setAttribute('class', 'arc');
+        path.setAttribute('fill', colors[i]);
+        path.setAttribute('stroke', colors[i]);
+        path.setAttribute('stroke-linejoin', 'round');
+        spin.appendChild(path);
+        return path;
+      });
+    }
+
+    // Démo de la roue : joue des séquences de plus en plus longues
+    const hub = document.getElementById('hub');
+    const seq = [];
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    async function demo() {
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      while (true) {
+        seq.push(Math.floor(Math.random() * 4));
+        if (seq.length > 7) seq.splice(0, seq.length - 1);
+        hub.textContent = 'OBSERVE';
+        for (const i of seq) {
+          quads[i].classList.add('lit');
+          await wait(320);
+          quads[i].classList.remove('lit');
+          await wait(140);
+        }
+        hub.textContent = 'À TOI !';
+        await wait(1400);
+      }
+    }
+    demo();
+  </script>
+</body>
+</html>

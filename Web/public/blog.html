@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Blog — Simon Arcade</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Audiowide&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <nav id="nav"></nav>
+
+  <main class="wrap">
+    <section>
+      <h1>JOURNAL DE DEV</h1>
+      <p style="color:var(--muted)">L'avancement du projet, article après article.</p>
+      <div id="posts"><p class="empty">Chargement…</p></div>
+    </section>
+  </main>
+
+  <footer>Simon Arcade — Mathéo Poyot · SAÉ MMI Troyes</footer>
+  <script src="/js/common.js"></script>
+  <script>
+    fetch('/api/posts')
+      .then(r => r.json())
+      .then(posts => {
+        const el = document.getElementById('posts');
+        if (!posts.length) { el.innerHTML = '<p class="empty">Aucun article pour le moment.</p>'; return; }
+        el.innerHTML = posts.map(p => `
+          <article class="panel post" id="${escapeHtml(p.slug)}">
+            <div class="meta">${escapeHtml(p.date || '')}${p.author ? ' · ' + escapeHtml(p.author) : ''}</div>
+            <h2>${escapeHtml(p.title || p.slug)}</h2>
+            ${renderMarkdown(p.body)}
+          </article>`).join('');
+        if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
+      })
+      .catch(() => { document.getElementById('posts').innerHTML = '<p class="empty">Impossible de charger les articles.</p>'; });
+  </script>
+</body>
+</html>

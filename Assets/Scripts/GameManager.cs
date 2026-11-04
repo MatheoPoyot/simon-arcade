@@ -1,0 +1,1041 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+
+public enum GameMode
+{
+    ArcadeEvolution = 0,   // Mode Principal : Progression évolutive (1-4 classique, 5-8 rotation, 9-12 swap, 13+ chaos)
+    TurboBPM = 1,          // Modificateur continu : Tempo doublé et chrono court dès le début
+    ContinuousRotate = 2,  // Modificateur continu : Rotation à CHAQUE manche dès le début
+    ContinuousSwap = 3,    // Modificateur continu : Permutation à CHAQUE manche dès le début
+    PureClassic = 4,       // Modificateur continu : Simon pur sans aucun twist (mémoire d'endurance)
+    ClassicDuo = 5         // 2 joueurs : Simon pur, les joueurs rejouent la même séquence à tour de rôle
+}
+
+public enum GameState
+{
+    ModeSelect,
+    Countdown,
+    ComputerTurn,
+    TwistPhase,
+    PlayerTurn,
+    RoundSuccess,
+    GameOver
+}
+
+public static class GameModeInfo
+{
+    public static string GetTitle(GameMode mode) => mode switch
+    {
+        GameMode.ArcadeEvolution => "ARCADE ÉVOLUTION",
+        GameMode.TurboBPM => "TURBO SPEED",
+        GameMode.ContinuousRotate => "TOURNIS NON-STOP",
+        GameMode.ContinuousSwap => "SWAP MANIA",
+        GameMode.PureClassic => "PUR CLASSIQUE",
+        GameMode.ClassicDuo => "DUO CLASSIQUE",
+        _ => mode.ToString()
+    };
+
+    public static string GetTag(GameMode mode) => mode switch
+    {
+        GameMode.ArcadeEvolution => "* MODE PRINCIPAL *",
+        GameMode.TurboBPM => ">> VITESSE MAX <<",
+        GameMode.ContinuousRotate => "< ROTATION CONTINUE >",
+        GameMode.ContinuousSwap => "[ PERMUTATION CONTINUE ]",
+        GameMode.PureClassic => "+ MEMOIRE PURE +",
+        GameMode.ClassicDuo => "+ 2 JOUEURS +",
+        _ => ""
+    };
+
+    public static string GetDescription(GameMode mode) => mode switch
+    {
+        GameMode.ArcadeEvolution => "Twists évolutifs : 1-4 Classique, puis Rotation, Permutation et Chaos progressif !",
+        GameMode.TurboBPM => "Tempo x2 et chrono réduit à 3s dès la première manche. Pour réflexes éclair !",
+        GameMode.ContinuousRotate => "La roue pivote de 90° ou 180° à CHAQUE manche dès le Round 1 !",
+        GameMode.ContinuousSwap => "Deux quadrants échangent leur place à CHAQUE manche dès le Round 1 !",
+        GameMode.PureClassic => "L'expérience Simon authentique des années 80 sans rotation ni permutation.",
+        GameMode.ClassicDuo => "Simon pur à deux : chacun rejoue la même séquence à son tour. Le premier qui se trompe perd !",
+        _ => ""
+    };
+
+    public static string GetSlug(GameMode mode) => mode switch
+    {
+        GameMode.ArcadeEvolution => "simon-arcade",
+        GameMode.TurboBPM => "simon-arcade-turbo",
+        GameMode.ContinuousRotate => "simon-arcade-rotate",
+        GameMode.ContinuousSwap => "simon-arcade-swap",
+        GameMode.PureClassic => "simon-arcade-classic",
+        GameMode.ClassicDuo => "simon-arcade-duo",
+        _ => "simon-arcade"
+    };
+
+    public static Color GetColor(GameMode mode) => mode switch
+    {
+        GameMode.ArcadeEvolution => new Color(0f, 0.9f, 1f),
+        GameMode.TurboBPM => new Color(1f, 0.75f, 0.1f),
+        GameMode.ContinuousRotate => new Color(0.85f, 0.2f, 1f),
+        GameMode.ContinuousSwap => new Color(1f, 0.15f, 0.4f),
+        GameMode.PureClassic => new Color(0.1f, 1f, 0.5f),
+        GameMode.ClassicDuo => new Color(1f, 0.9f, 0.15f),
+        _ => Color.white
+    };
+}
+
+/// <summary>
+/// Moteur principal de SimonArcade :
+/// - Menu d'accueil avec sélection des modes et modificateurs continus
+/// - Leaderboard et high scores dédiés et séparés pour chaque mode
+/// - Boucle arcade dynamique de 2-4 minutes
+/// - Mode Duo Classique (2 joueurs en alternance)
+/// - Sabotages envoyés en direct par les spectateurs du site compagnon (ArcadeLink)
+/// - Intégration complète avec Anatidae et l'API de la borne
+/// </summary>
+public class GameManager : MonoBehaviour
+{
+    public static GameManager Instance { get; private set; }
+
+    [Header("Composants Clés")]
+    public WheelController wheel;
+    public InputReader inputReader;
+    public ScoreSender scoreSender;
+    public ArcadeLink arcadeLink;
+
+    [Header("Mode Actuel")]
+    public GameMode activeMode = GameMode.ArcadeEvolution;
+
+    [Header("Progression du Mode Arcade Évolution")]
+    public int rotateUnlockRound = 5;
+    public int swapUnlockRound = 9;
+    public int chaosUnlockRound = 13;
+
+    [Header("Sabotages du Site Compagnon")]
+    [Tooltip("Nombre max de sabotages en attente (les suivants sont ignorés)")]
+    public int maxPendingSabotages = 2;
+    [Tooltip("Facteur appliqué au chrono par le sabotage TURBO")]
+    public float turboSabotageTimerFactor = 0.6f;
+    [Tooltip("Bonus par note de la séquence quand une manche sabotée est réussie")]
+    public int sabotageSurvivalBonusPerNote = 250;
+
+    private struct PendingSabotage
+    {
+        public string kind;
+        public string by;
+    }
+
+    private GameState currentState = GameState.ModeSelect;
+    private List<int> sequence = new List<int>();
+    private int playerStep = 0;
+    private int score = 0;
+    private int round = 0;
+    private int comboCount = 1;
+    private float lastStepTime = 0f;
+
+    private float turnTimeLimit = 5f;
+    private float remainingTime = 5f;
+    private float lastTickSecond = -1f;
+
+    // Sabotages
+    private readonly Queue<PendingSabotage> pendingSabotages = new Queue<PendingSabotage>();
+    private bool sabotagedThisRound = false;
+    private float sabotageTimerFactor = 1f;
+    private bool blackoutPending = false;
+
+    // Mode Duo
+    private int currentPlayer = 1;
+    private int firstPlayerOfRound = 1;
+    private readonly int[] duoScores = new int[2];
+
+    private readonly GameMode[] allModes = new GameMode[]
+    {
+        GameMode.ArcadeEvolution,
+        GameMode.TurboBPM,
+        GameMode.ContinuousRotate,
+        GameMode.ContinuousSwap,
+        GameMode.PureClassic,
+        GameMode.ClassicDuo
+    };
+
+    private int selectedModeIndex = 0;
+
+    private bool IsDuo => activeMode == GameMode.ClassicDuo;
+
+    // Les modes "classiques" gardent leur promesse de mémoire pure : pas de sabotage
+    private bool SabotageAllowed => activeMode != GameMode.PureClassic && activeMode != GameMode.ClassicDuo;
+
+    private void Awake()
+    {
+        if (Instance == null) Instance = this;
+        else if (Instance != this) { Destroy(gameObject); return; }
+
+        EnsureDependencies();
+    }
+
+    private void Start()
+    {
+        // Initialisation de l'API Anatidae pour le mode principal par défaut
+        SyncAnatidaeModeSlug(activeMode);
+
+        if (arcadeLink != null)
+            arcadeLink.OnSabotage += HandleSabotageReceived;
+
+        // Affichage de l'écran d'accueil de sélection des modes
+        ShowModeSelectScreen();
+    }
+
+    private void OnDestroy()
+    {
+        if (arcadeLink != null)
+            arcadeLink.OnSabotage -= HandleSabotageReceived;
+    }
+
+    private void EnsureDependencies()
+    {
+        if (wheel == null)
+            wheel = FindFirstObjectByType<WheelController>();
+
+        if (inputReader == null)
+        {
+            inputReader = GetComponent<InputReader>();
+            if (inputReader == null) inputReader = gameObject.AddComponent<InputReader>();
+        }
+
+        if (scoreSender == null)
+            scoreSender = GetComponent<ScoreSender>();
+
+        if (arcadeLink == null)
+        {
+            arcadeLink = FindFirstObjectByType<ArcadeLink>();
+            if (arcadeLink == null)
+            {
+                GameObject linkGo = new GameObject("ArcadeLink");
+                arcadeLink = linkGo.AddComponent<ArcadeLink>();
+            }
+        }
+
+        if (FindFirstObjectByType<ArcadeAudioSynthesizer>() == null)
+        {
+            GameObject audioGo = new GameObject("ArcadeAudioSynthesizer");
+            audioGo.AddComponent<ArcadeAudioSynthesizer>();
+        }
+
+        // Style néon : post-processing (bloom) et fond animé
+        if (FindFirstObjectByType<NeonPostFX>() == null)
+        {
+            GameObject postGo = new GameObject("NeonPostFX");
+            postGo.AddComponent<NeonPostFX>();
+        }
+
+        if (FindFirstObjectByType<NeonBackground>() == null)
+        {
+            GameObject bgGo = new GameObject("NeonBackground");
+            bgGo.AddComponent<NeonBackground>();
+        }
+
+        if (FindFirstObjectByType<JuiceController>() == null)
+        {
+            GameObject juiceGo = new GameObject("JuiceController");
+            juiceGo.AddComponent<JuiceController>();
+        }
+
+        if (FindFirstObjectByType<ArcadeHUD>() == null)
+        {
+            GameObject hudGo = new GameObject("ArcadeHUD");
+            hudGo.AddComponent<ArcadeHUD>();
+        }
+
+        if (FindFirstObjectByType<Anatidae.HighscoreManager>() == null)
+        {
+            GameObject anatidaePrefab = Resources.Load<GameObject>("AnatidaeInterface");
+            if (anatidaePrefab != null)
+            {
+                Instantiate(anatidaePrefab);
+            }
+        }
+    }
+
+    private void SyncAnatidaeModeSlug(GameMode mode)
+    {
+        Anatidae.HighscoreManager.GameName = GameModeInfo.GetSlug(mode);
+        StartCoroutine(Anatidae.HighscoreManager.FetchHighscores());
+    }
+
+    public void ShowModeSelectScreen()
+    {
+        currentState = GameState.ModeSelect;
+        pendingSabotages.Clear();
+
+        if (arcadeLink != null)
+            arcadeLink.SendIdle();
+
+        if (ArcadeHUD.Instance != null)
+        {
+            ArcadeHUD.Instance.HideGameOver();
+        }
+
+        if (wheel != null)
+        {
+            wheel.ResetWheelToDefaults();
+        }
+
+        // Préparation des métadonnées des modes pour le HUD
+        string[] titles = new string[allModes.Length];
+        string[] tags = new string[allModes.Length];
+        string[] descriptions = new string[allModes.Length];
+        int[] highscores = new int[allModes.Length];
+        Color[] colors = new Color[allModes.Length];
+
+        for (int i = 0; i < allModes.Length; i++)
+        {
+            titles[i] = GameModeInfo.GetTitle(allModes[i]);
+            tags[i] = GameModeInfo.GetTag(allModes[i]);
+            descriptions[i] = GameModeInfo.GetDescription(allModes[i]);
+            highscores[i] = PlayerPrefs.GetInt($"HighScore_{allModes[i]}", 0);
+            colors[i] = GameModeInfo.GetColor(allModes[i]);
+        }
+
+        if (ArcadeHUD.Instance != null)
+        {
+            ArcadeHUD.Instance.SetupModeMenu(titles, tags, descriptions, highscores, colors, selectedModeIndex);
+        }
+    }
+
+    private void Update()
+    {
+        // 1. Navigation dans le Menu d'Accueil / Sélection des modes
+        if (currentState == GameState.ModeSelect)
+        {
+            HandleModeSelectInput();
+            return;
+        }
+
+        // 2. Gestion après Game Over
+        if (currentState == GameState.GameOver)
+        {
+            if (!Anatidae.HighscoreManager.IsHighscoreInputScreenShown)
+            {
+                // Start / Espace : Rejouer ce même mode
+                if (inputReader != null && (inputReader.IsStartButtonPressed() || inputReader.IsActionButtonPressed()))
+                {
+                    ReplayFromGameOver();
+                }
+                // Échap ou direction : Retourner au menu des modes
+                else if (inputReader != null && (inputReader.IsBackButtonPressed() || inputReader.ReadMenuVertical() != 0))
+                {
+                    ReturnToModeMenuFromGameOver();
+                }
+            }
+            return;
+        }
+
+        // 3. Gestion du tour du joueur
+        if (currentState == GameState.PlayerTurn)
+        {
+            HandlePlayerTurnTimer();
+            if (currentState == GameState.PlayerTurn)
+                HandlePlayerInput();
+        }
+    }
+
+    public void ReplayFromGameOver()
+    {
+        if (currentState != GameState.GameOver) return;
+        Anatidae.HighscoreManager.HideHighscores();
+        if (ArcadeHUD.Instance != null) ArcadeHUD.Instance.HideGameOver();
+        StartCoroutine(StartNewGameRoutine());
+    }
+
+    public void ReturnToModeMenuFromGameOver()
+    {
+        if (currentState != GameState.GameOver) return;
+        Anatidae.HighscoreManager.HideHighscores();
+        if (ArcadeHUD.Instance != null) ArcadeHUD.Instance.HideGameOver();
+        ShowModeSelectScreen();
+    }
+
+    private void HandleModeSelectInput()
+    {
+        if (inputReader == null) return;
+
+        int vert = inputReader.ReadMenuVertical();
+        if (vert != 0)
+        {
+            // Navigation verticale : 1 = Haut, -1 = Bas
+            if (vert < 0)
+                selectedModeIndex = (selectedModeIndex + 1) % allModes.Length;
+            else
+                selectedModeIndex = (selectedModeIndex - 1 + allModes.Length) % allModes.Length;
+
+            if (ArcadeAudioSynthesizer.Instance != null)
+                ArcadeAudioSynthesizer.Instance.PlayMenuNavigate();
+
+            if (ArcadeHUD.Instance != null)
+                ArcadeHUD.Instance.SetSelectedMode(selectedModeIndex);
+        }
+
+        // Lancement du mode sélectionné avec Start, Espace ou bouton d'action
+        if (inputReader.IsStartButtonPressed() || inputReader.IsActionButtonPressed())
+        {
+            LaunchSelectedMode();
+        }
+    }
+
+    public void OnModeMenuClicked(int clickedIndex)
+    {
+        if (clickedIndex == selectedModeIndex)
+        {
+            LaunchSelectedMode();
+        }
+        else
+        {
+            selectedModeIndex = clickedIndex;
+            if (ArcadeAudioSynthesizer.Instance != null)
+                ArcadeAudioSynthesizer.Instance.PlayMenuNavigate();
+            if (ArcadeHUD.Instance != null)
+                ArcadeHUD.Instance.SetSelectedMode(selectedModeIndex);
+        }
+    }
+
+    private void LaunchSelectedMode()
+    {
+        activeMode = allModes[selectedModeIndex];
+
+        if (ArcadeAudioSynthesizer.Instance != null)
+            ArcadeAudioSynthesizer.Instance.PlayMenuSelect();
+
+        SyncAnatidaeModeSlug(activeMode);
+
+        if (ArcadeHUD.Instance != null)
+            ArcadeHUD.Instance.HideModeMenu();
+
+        StartCoroutine(StartNewGameRoutine());
+    }
+
+    private IEnumerator StartNewGameRoutine()
+    {
+        currentState = GameState.Countdown;
+        sequence.Clear();
+        score = 0;
+        round = 0;
+        comboCount = 1;
+        duoScores[0] = 0;
+        duoScores[1] = 0;
+        currentPlayer = 1;
+        pendingSabotages.Clear();
+
+        if (ArcadeHUD.Instance != null)
+        {
+            ArcadeHUD.Instance.HideGameOver();
+            ArcadeHUD.Instance.HideModeMenu();
+            if (IsDuo) ArcadeHUD.Instance.SetDuoScores(0, 0, 1);
+            else ArcadeHUD.Instance.UpdateScore(0, false);
+            ArcadeHUD.Instance.SetRound(1);
+            ArcadeHUD.Instance.SetModeBadge(GameModeInfo.GetTitle(activeMode), GameModeInfo.GetColor(activeMode));
+            ArcadeHUD.Instance.HideCombo();
+            ArcadeHUD.Instance.SetTimerVisible(false);
+            ArcadeHUD.Instance.SetControlsHelp(IsDuo);
+        }
+
+        if (wheel != null)
+        {
+            wheel.ResetWheelToDefaults();
+        }
+
+        if (arcadeLink != null)
+            arcadeLink.SendGameStart(activeMode);
+
+        // Décompte arcade : 3... 2... 1... GO !
+        string[] counts = { "3", "2", "1", "GO !" };
+        for (int i = 0; i < counts.Length; i++)
+        {
+            bool isGo = (i == counts.Length - 1);
+            if (ArcadeAudioSynthesizer.Instance != null)
+                ArcadeAudioSynthesizer.Instance.PlayCountdown(isGo);
+
+            if (ArcadeHUD.Instance != null)
+                ArcadeHUD.Instance.ShowStatus(counts[i], isGo ? new Color(0.2f, 1f, 0.4f) : Color.white, isGo ? 1.5f : 1.25f);
+
+            if (JuiceController.Instance != null)
+                JuiceController.Instance.ShakeCamera(isGo ? 0.2f : 0.08f, 0.15f);
+
+            yield return new WaitForSeconds(0.6f);
+        }
+
+        StartCoroutine(NextRoundRoutine());
+    }
+
+    private IEnumerator NextRoundRoutine()
+    {
+        round++;
+        playerStep = 0;
+        currentState = GameState.ComputerTurn;
+        sabotagedThisRound = false;
+        sabotageTimerFactor = 1f;
+        blackoutPending = false;
+
+        // Duo : le joueur qui commence alterne à chaque manche pour l'équité
+        firstPlayerOfRound = (round % 2 == 1) ? 1 : 2;
+        currentPlayer = firstPlayerOfRound;
+
+        if (ArcadeHUD.Instance != null)
+        {
+            ArcadeHUD.Instance.SetRound(round);
+            ArcadeHUD.Instance.SetModeBadge(GameModeInfo.GetTitle(activeMode), GameModeInfo.GetColor(activeMode));
+            ArcadeHUD.Instance.ShowStatus("OBSERVEZ BIEN !", new Color(0.4f, 0.85f, 1f));
+            ArcadeHUD.Instance.SetTimerVisible(false);
+        }
+
+        if (arcadeLink != null)
+            arcadeLink.SendRound(round, IsDuo ? Mathf.Max(duoScores[0], duoScores[1]) : score, currentPlayer);
+
+        if (WheelChassis.Instance != null)
+            WheelChassis.Instance.SetPhaseObserve();
+
+        // Ajout d'une nouvelle couleur à la séquence (0 à 3)
+        sequence.Add(Random.Range(0, 4));
+
+        yield return new WaitForSeconds(0.4f);
+
+        // 1. Démonstration de la séquence par l'ordinateur
+        // Vitesse calibrée selon le mode actif
+        float highlightDuration;
+        float intervalDuration;
+
+        if (activeMode == GameMode.TurboBPM)
+        {
+            // Mode Turbo : tempo ultra rapide dès le départ !
+            highlightDuration = Mathf.Max(0.09f, 0.18f - (round * 0.008f));
+            intervalDuration = Mathf.Max(0.05f, 0.10f - (round * 0.005f));
+        }
+        else
+        {
+            // Mode normal : accélération progressive
+            highlightDuration = Mathf.Max(0.12f, 0.35f - (round * 0.012f));
+            intervalDuration = Mathf.Max(0.08f, 0.18f - (round * 0.008f));
+        }
+
+        for (int i = 0; i < sequence.Count; i++)
+        {
+            yield return wheel.HighlightSlot(sequence[i], highlightDuration, true);
+            yield return new WaitForSeconds(intervalDuration);
+        }
+
+        yield return new WaitForSeconds(0.2f);
+
+        // 2. Application du Modificateur de Manche (+ sabotage éventuel des spectateurs)
+        yield return ApplyActiveTwistRoutine();
+
+        // 3. Tour du Joueur
+        BeginPlayerTurn();
+    }
+
+    /// <summary>
+    /// Démarre le chrono et donne la main au joueur courant
+    /// </summary>
+    private void BeginPlayerTurn()
+    {
+        currentState = GameState.PlayerTurn;
+        playerStep = 0;
+        lastStepTime = Time.time;
+
+        // Duo : chaque joueur repart de zéro combo (en solo le combo persiste entre manches)
+        if (IsDuo) comboCount = 1;
+
+        // Calcul du chrono alloué
+        if (activeMode == GameMode.TurboBPM)
+        {
+            // Chrono très serré en mode Turbo
+            turnTimeLimit = Mathf.Max(2.0f, 3.2f + (sequence.Count * 0.45f) - (round * 0.08f));
+        }
+        else
+        {
+            turnTimeLimit = Mathf.Max(3.0f, 4.5f + (sequence.Count * 0.75f) - (round * 0.08f));
+        }
+
+        // Sabotage TURBO : chrono amputé
+        turnTimeLimit *= sabotageTimerFactor;
+
+        remainingTime = turnTimeLimit;
+        lastTickSecond = Mathf.Ceil(remainingTime);
+
+        if (ArcadeHUD.Instance != null)
+        {
+            if (IsDuo)
+            {
+                Color playerColor = currentPlayer == 1 ? new Color(0f, 0.9f, 1f) : new Color(1f, 0.12f, 0.63f);
+                ArcadeHUD.Instance.ShowStatus($"JOUEUR {currentPlayer} : À VOUS !", playerColor);
+                ArcadeHUD.Instance.SetDuoScores(duoScores[0], duoScores[1], currentPlayer);
+            }
+            else
+            {
+                ArcadeHUD.Instance.ShowStatus("À VOUS !", new Color(0.2f, 1f, 0.5f));
+            }
+            ArcadeHUD.Instance.SetTimerVisible(true);
+            ArcadeHUD.Instance.SetTimerProgress(1.0f);
+        }
+
+        if (WheelChassis.Instance != null)
+            WheelChassis.Instance.SetPhasePlayerTurn();
+
+        // Sabotage BLACKOUT : l'écran s'éteint alors que le chrono tourne déjà
+        if (blackoutPending)
+        {
+            blackoutPending = false;
+            if (JuiceController.Instance != null)
+                JuiceController.Instance.Blackout(1.1f);
+        }
+    }
+
+    private IEnumerator ApplyActiveTwistRoutine()
+    {
+        bool shouldRotate = false;
+        bool shouldSwap = false;
+
+        switch (activeMode)
+        {
+            case GameMode.ArcadeEvolution:
+                // Progression par paliers
+                if (round >= rotateUnlockRound && round < swapUnlockRound) shouldRotate = true;
+                else if (round >= swapUnlockRound && round < chaosUnlockRound) shouldSwap = true;
+                else if (round >= chaosUnlockRound) { shouldRotate = true; shouldSwap = true; }
+                break;
+
+            case GameMode.ContinuousRotate:
+                // Modificateur continu : Rotation à CHAQUE manche !
+                shouldRotate = true;
+                break;
+
+            case GameMode.ContinuousSwap:
+                // Modificateur continu : Permutation à CHAQUE manche !
+                shouldSwap = true;
+                break;
+
+            case GameMode.TurboBPM:
+                // En mode turbo, rotation légère à partir du round 5
+                if (round >= 5) shouldRotate = true;
+                break;
+
+            case GameMode.PureClassic:
+            case GameMode.ClassicDuo:
+                // Puriste : aucun twist
+                break;
+        }
+
+        if (shouldRotate || shouldSwap)
+        {
+            currentState = GameState.TwistPhase;
+
+            if (shouldRotate)
+            {
+                if (ArcadeHUD.Instance != null)
+                    ArcadeHUD.Instance.ShowStatus("[ ROTATION ! ]", new Color(1f, 0.6f, 0.1f));
+
+                if (WheelChassis.Instance != null)
+                    WheelChassis.Instance.SetPhaseTwist("ROTATION");
+
+                yield return RotateRandomly(0.38f);
+                yield return new WaitForSeconds(0.18f);
+            }
+
+            if (shouldSwap)
+            {
+                if (ArcadeHUD.Instance != null)
+                    ArcadeHUD.Instance.ShowStatus("[ PERMUTATION ! ]", new Color(1f, 0.2f, 0.8f));
+
+                if (WheelChassis.Instance != null)
+                    WheelChassis.Instance.SetPhaseTwist("SWAP");
+
+                yield return SwapRandomly(0.35f);
+                yield return new WaitForSeconds(0.18f);
+            }
+        }
+
+        yield return ApplySabotageRoutine();
+    }
+
+    private IEnumerator RotateRandomly(float duration)
+    {
+        float[] angles = { 90f, -90f, 180f };
+        float pickedAngle = angles[Random.Range(0, angles.Length)];
+        yield return wheel.RotateWheel(pickedAngle, duration);
+    }
+
+    private IEnumerator SwapRandomly(float duration)
+    {
+        int a = Random.Range(0, 4);
+        int b = (a + Random.Range(1, 4)) % 4;
+        yield return wheel.SwapTwoSlots(a, b, duration);
+    }
+
+    #region Sabotages des spectateurs
+
+    private void HandleSabotageReceived(string kind, string by)
+    {
+        if (!SabotageAllowed) return;
+        if (currentState == GameState.ModeSelect || currentState == GameState.GameOver) return;
+        if (pendingSabotages.Count >= maxPendingSabotages) return;
+
+        pendingSabotages.Enqueue(new PendingSabotage { kind = kind, by = by });
+    }
+
+    /// <summary>
+    /// Applique au maximum un sabotage par manche, juste avant le tour du joueur
+    /// </summary>
+    private IEnumerator ApplySabotageRoutine()
+    {
+        if (!SabotageAllowed || pendingSabotages.Count == 0) yield break;
+
+        PendingSabotage sabotage = pendingSabotages.Dequeue();
+        currentState = GameState.TwistPhase;
+        sabotagedThisRound = true;
+
+        Color sabotageColor = new Color(1f, 0.12f, 0.63f);
+
+        if (ArcadeHUD.Instance != null)
+            ArcadeHUD.Instance.ShowStatus($"SABOTAGE DE {sabotage.by.ToUpper()} !", sabotageColor, 1.1f);
+
+        if (WheelChassis.Instance != null)
+            WheelChassis.Instance.SetPhaseTwist("SABOTAGE");
+
+        if (JuiceController.Instance != null)
+        {
+            JuiceController.Instance.FlashScreen(sabotageColor, 0.25f, 0.35f);
+            JuiceController.Instance.ShakeCamera(0.15f, 0.2f);
+            JuiceController.Instance.ImpactSabotage();
+        }
+
+        if (ArcadeAudioSynthesizer.Instance != null)
+            ArcadeAudioSynthesizer.Instance.PlayTwistSound(true);
+
+        yield return new WaitForSeconds(0.5f);
+
+        switch (sabotage.kind)
+        {
+            case "rotate":
+                yield return RotateRandomly(0.32f);
+                break;
+
+            case "swap":
+                yield return SwapRandomly(0.3f);
+                break;
+
+            case "speed":
+                sabotageTimerFactor = turboSabotageTimerFactor;
+                if (ArcadeHUD.Instance != null)
+                    ArcadeHUD.Instance.ShowStatus("TURBO : CHRONO RÉDUIT !", new Color(1f, 0.75f, 0.1f));
+                yield return new WaitForSeconds(0.35f);
+                break;
+
+            case "blackout":
+                blackoutPending = true;
+                if (ArcadeHUD.Instance != null)
+                    ArcadeHUD.Instance.ShowStatus("BLACKOUT IMMINENT !", new Color(0.6f, 0.8f, 1f));
+                yield return new WaitForSeconds(0.35f);
+                break;
+        }
+
+        if (arcadeLink != null)
+            arcadeLink.SendSabotageApplied(sabotage.kind, sabotage.by);
+
+        yield return new WaitForSeconds(0.18f);
+    }
+
+    #endregion
+
+    private void HandlePlayerTurnTimer()
+    {
+        remainingTime -= Time.deltaTime;
+        float progress = Mathf.Clamp01(remainingTime / turnTimeLimit);
+
+        if (ArcadeHUD.Instance != null)
+        {
+            ArcadeHUD.Instance.SetTimerProgress(progress);
+        }
+
+        if (WheelChassis.Instance != null)
+        {
+            WheelChassis.Instance.SetTimerProgress(progress, remainingTime <= 2.0f);
+        }
+
+        // Ticks sonores d'alerte pour les 3 dernières secondes
+        float currentSecond = Mathf.Ceil(remainingTime);
+        if (remainingTime <= 3.0f && currentSecond != lastTickSecond && remainingTime > 0f)
+        {
+            lastTickSecond = currentSecond;
+            float pitch = 1.0f + (3.0f - remainingTime) * 0.3f;
+            if (ArcadeAudioSynthesizer.Instance != null)
+                ArcadeAudioSynthesizer.Instance.PlayTick(pitch);
+
+            if (JuiceController.Instance != null)
+                JuiceController.Instance.ShakeCamera(0.08f, 0.08f);
+        }
+
+        if (remainingTime <= 0f)
+        {
+            TriggerFailure("TEMPS ÉCOULÉ !");
+        }
+    }
+
+    private void HandlePlayerInput()
+    {
+        if (inputReader == null || wheel == null) return;
+
+        // En Duo, seul le joystick du joueur dont c'est le tour est lu
+        int stickDir = inputReader.ReadStickDirection(IsDuo ? currentPlayer : 1, IsDuo);
+        if (stickDir == -1) return;
+
+        // Récupère le slot qui est PHYSIQUEMENT dans cette direction à l'écran
+        int targetSlot = wheel.GetSlotIndexAtPhysicalDirection(stickDir);
+
+        // Illumination du quadrant physique + gerbe d'étincelles
+        StartCoroutine(wheel.HighlightSlot(targetSlot, 0.16f, true));
+        if (JuiceController.Instance != null)
+            JuiceController.Instance.SpawnBurst(wheel.GetSlotWorldCenter(targetSlot), wheel.GetSlotColor(targetSlot));
+
+        // Vérification de la couleur attendue dans la séquence
+        if (targetSlot == sequence[playerStep])
+        {
+            float reactionSpeed = Time.time - lastStepTime;
+            lastStepTime = Time.time;
+
+            if (reactionSpeed < 0.45f)
+            {
+                comboCount++;
+                if (ArcadeAudioSynthesizer.Instance != null && comboCount > 1)
+                    ArcadeAudioSynthesizer.Instance.PlayComboBonus(comboCount);
+                if (ArcadeHUD.Instance != null)
+                    ArcadeHUD.Instance.ShowCombo(comboCount);
+            }
+
+            int notePoints = 50 * comboCount;
+            if (activeMode == GameMode.TurboBPM) notePoints = (int)(notePoints * 1.5f);
+
+            AddPoints(notePoints);
+
+            playerStep++;
+
+            // Séquence complète pour ce joueur
+            if (playerStep >= sequence.Count)
+            {
+                bool secondPlayerStillToPlay = IsDuo && currentPlayer == firstPlayerOfRound;
+                if (secondPlayerStillToPlay)
+                {
+                    currentState = GameState.RoundSuccess;
+                    StartCoroutine(DuoSwitchPlayerRoutine());
+                }
+                else
+                {
+                    currentState = GameState.RoundSuccess;
+                    StartCoroutine(RoundSuccessRoutine());
+                }
+            }
+        }
+        else
+        {
+            TriggerFailure("ERREUR !");
+        }
+    }
+
+    private void AddPoints(int points)
+    {
+        if (IsDuo)
+        {
+            duoScores[currentPlayer - 1] += points;
+            if (ArcadeHUD.Instance != null)
+                ArcadeHUD.Instance.SetDuoScores(duoScores[0], duoScores[1], currentPlayer);
+        }
+        else
+        {
+            score += points;
+            if (ArcadeHUD.Instance != null)
+                ArcadeHUD.Instance.UpdateScore(score);
+        }
+    }
+
+    private void TriggerFailure(string reason)
+    {
+        if (currentState == GameState.GameOver) return;
+        currentState = GameState.GameOver;
+        StartCoroutine(GameOverRoutine(reason));
+    }
+
+    /// <summary>
+    /// Duo : le premier joueur a réussi, on passe la main au second sur la même séquence
+    /// </summary>
+    private IEnumerator DuoSwitchPlayerRoutine()
+    {
+        if (ArcadeHUD.Instance != null)
+        {
+            ArcadeHUD.Instance.SetTimerVisible(false);
+            ArcadeHUD.Instance.HideCombo();
+            ArcadeHUD.Instance.ShowStatus($"BIEN JOUÉ J{currentPlayer} !", new Color(0.2f, 1f, 0.4f), 1.2f);
+        }
+
+        if (ArcadeAudioSynthesizer.Instance != null)
+            ArcadeAudioSynthesizer.Instance.PlayMenuSelect();
+
+        if (JuiceController.Instance != null)
+            JuiceController.Instance.PunchWheelScale(wheel != null ? wheel.transform : null, 1.08f, 0.15f);
+
+        yield return new WaitForSeconds(0.7f);
+
+        currentPlayer = currentPlayer == 1 ? 2 : 1;
+
+        if (arcadeLink != null)
+            arcadeLink.SendRound(round, Mathf.Max(duoScores[0], duoScores[1]), currentPlayer);
+
+        BeginPlayerTurn();
+    }
+
+    private IEnumerator RoundSuccessRoutine()
+    {
+        if (ArcadeHUD.Instance != null)
+        {
+            ArcadeHUD.Instance.ShowStatus("PARFAIT !", new Color(0.2f, 1f, 0.4f), 1.4f);
+            ArcadeHUD.Instance.SetTimerVisible(false);
+        }
+
+        if (WheelChassis.Instance != null)
+            WheelChassis.Instance.SetPhaseSuccess();
+
+        int roundBonus = sequence.Count * 150 * comboCount;
+        if (activeMode == GameMode.TurboBPM) roundBonus = (int)(roundBonus * 1.5f);
+
+        if (IsDuo)
+        {
+            // Les deux joueurs ont survécu à la manche : bonus pour chacun
+            duoScores[0] += sequence.Count * 150;
+            duoScores[1] += sequence.Count * 150;
+            if (ArcadeHUD.Instance != null)
+                ArcadeHUD.Instance.SetDuoScores(duoScores[0], duoScores[1], currentPlayer);
+        }
+        else
+        {
+            score += roundBonus;
+
+            // Bonus de survie : donne envie au joueur d'être saboté
+            if (sabotagedThisRound)
+            {
+                int survivalBonus = sequence.Count * sabotageSurvivalBonusPerNote;
+                score += survivalBonus;
+                if (ArcadeHUD.Instance != null)
+                    ArcadeHUD.Instance.ShowStatus($"SABOTAGE SURVÉCU ! +{survivalBonus}", new Color(1f, 0.85f, 0.1f), 1.3f);
+            }
+
+            if (ArcadeHUD.Instance != null)
+                ArcadeHUD.Instance.UpdateScore(score);
+        }
+
+        if (arcadeLink != null)
+            arcadeLink.SendRound(round, IsDuo ? Mathf.Max(duoScores[0], duoScores[1]) : score, currentPlayer);
+
+        if (ArcadeAudioSynthesizer.Instance != null)
+            ArcadeAudioSynthesizer.Instance.PlayRoundClear(comboCount);
+
+        if (JuiceController.Instance != null)
+        {
+            JuiceController.Instance.FlashScreen(new Color(0.1f, 1f, 0.8f), 0.22f, 0.35f);
+            JuiceController.Instance.PunchWheelScale(wheel != null ? wheel.transform : null, 1.15f, 0.2f);
+            JuiceController.Instance.ImpactSuccess();
+        }
+
+        yield return new WaitForSeconds(0.85f);
+        StartCoroutine(NextRoundRoutine());
+    }
+
+    private IEnumerator GameOverRoutine(string failReason)
+    {
+        // Duo : le joueur qui vient d'échouer perd, l'autre gagne avec son score
+        int duoWinner = currentPlayer == 1 ? 2 : 1;
+        if (IsDuo)
+            score = duoScores[duoWinner - 1];
+
+        if (JuiceController.Instance != null)
+        {
+            JuiceController.Instance.Hitstop(0.09f);
+            JuiceController.Instance.ShakeCamera(0.45f, 0.45f);
+            JuiceController.Instance.FlashScreen(new Color(1f, 0.05f, 0.15f), 0.4f, 0.55f);
+            JuiceController.Instance.ImpactError();
+        }
+
+        if (WheelChassis.Instance != null)
+            WheelChassis.Instance.SetPhaseGameOver();
+
+        if (ArcadeAudioSynthesizer.Instance != null)
+            ArcadeAudioSynthesizer.Instance.PlayErrorBuzzer();
+
+        if (ArcadeHUD.Instance != null)
+        {
+            string message = IsDuo ? $"J{currentPlayer} : {failReason}" : failReason;
+            ArcadeHUD.Instance.ShowStatus(message, new Color(1f, 0.1f, 0.2f), 1.5f);
+            ArcadeHUD.Instance.SetTimerVisible(false);
+            ArcadeHUD.Instance.HideCombo();
+        }
+
+        if (arcadeLink != null)
+            arcadeLink.SendGameOver(score, IsDuo ? $"J{currentPlayer} {failReason}" : failReason);
+
+        if (wheel != null)
+            yield return wheel.FlashAllSlotsRoutine(new Color(0.9f, 0.05f, 0.1f), 3, 0.1f);
+
+        yield return new WaitForSeconds(0.4f);
+
+        if (ArcadeAudioSynthesizer.Instance != null)
+            ArcadeAudioSynthesizer.Instance.PlayGameOver();
+
+        // 1. Sauvegarde du Highscore local dédié à CE mode
+        string prefKey = $"HighScore_{activeMode}";
+        int previousBest = PlayerPrefs.GetInt(prefKey, 0);
+        bool isNewRecord = score > previousBest;
+        if (isNewRecord)
+        {
+            PlayerPrefs.SetInt(prefKey, score);
+            PlayerPrefs.Save();
+        }
+
+        if (ArcadeHUD.Instance != null)
+        {
+            if (IsDuo)
+                ArcadeHUD.Instance.ShowDuoGameOver(duoWinner, duoScores[0], duoScores[1], round, isNewRecord);
+            else
+                ArcadeHUD.Instance.ShowGameOver(score, Mathf.Max(score, previousBest), isNewRecord, GameModeInfo.GetTitle(activeMode), round);
+        }
+
+        yield return new WaitForSeconds(1.2f);
+
+        // 2. Intégration Highscores de la borne Anatidae sous le slug spécifique à ce mode
+        if (Anatidae.HighscoreManager.Instance != null)
+        {
+            if (Anatidae.HighscoreManager.IsHighscore(score))
+            {
+                // Réinitialisé pour savoir si le joueur a bien saisi un nom
+                Anatidae.HighscoreManager.PlayerName = null;
+                Anatidae.HighscoreManager.ShowHighscoreInput(score);
+            }
+            else
+            {
+                Anatidae.HighscoreManager.ShowHighscores();
+            }
+        }
+
+        // 3. Envoi du score au site compagnon, une fois le nom saisi
+        StartCoroutine(SendScoreAfterNameEntry(score, activeMode));
+    }
+
+    /// <summary>
+    /// Attend la fin de la saisie du nom Anatidae pour envoyer le score avec le bon pseudo
+    /// </summary>
+    private IEnumerator SendScoreAfterNameEntry(int finalScore, GameMode mode)
+    {
+        float waited = 0f;
+        while (Anatidae.HighscoreManager.IsHighscoreInputScreenShown && waited < 90f)
+        {
+            waited += Time.unscaledDeltaTime;
+            yield return null;
+        }
+
+        string playerTag = string.IsNullOrEmpty(Anatidae.HighscoreManager.PlayerName) ? "???" : Anatidae.HighscoreManager.PlayerName;
+
+        if (scoreSender != null)
+            scoreSender.SendScore(playerTag, finalScore, mode);
+    }
+}

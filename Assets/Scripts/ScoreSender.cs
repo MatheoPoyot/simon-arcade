@@ -1,0 +1,66 @@
+using System.Collections;
+using System.Text;
+using UnityEngine;
+using UnityEngine.Networking;
+using Anatidae;
+
+/// <summary>
+/// Envoi des scores vers le serveur web externe compagnon.
+/// Utilise AnatidaeProxyWebRequest pour contourner les blocages CORS sur la borne Anatidae en WebGL.
+/// </summary>
+public class ScoreSender : MonoBehaviour
+{
+    [Header("URL de l'API de votre site Web compagnon")]
+    [SerializeField] private string apiUrl = "http://localhost:5000/api/scores";
+    [SerializeField] private bool useAnatidaeProxy = true;
+
+    [System.Serializable]
+    public class ScorePayload
+    {
+        public string player_tag;
+        public int score;
+        public string game_mode;
+    }
+
+    public void SendScore(string tag, int finalScore, GameMode mode)
+    {
+        StartCoroutine(PostScoreRoutine(tag, finalScore, mode.ToString()));
+    }
+
+    private IEnumerator PostScoreRoutine(string tag, int finalScore, string modeName)
+    {
+        ScorePayload data = new ScorePayload
+        {
+            player_tag = string.IsNullOrEmpty(tag) ? "P1" : tag,
+            score = finalScore,
+            game_mode = modeName
+        };
+
+        string json = JsonUtility.ToJson(data);
+        UnityWebRequest request;
+
+        if (useAnatidaeProxy && Application.platform == RuntimePlatform.WebGLPlayer)
+        {
+            request = AnatidaeProxyWebRequest.Post(apiUrl, json, "application/json");
+        }
+        else
+        {
+            request = new UnityWebRequest(apiUrl, "POST");
+            byte[] bodyRaw = Encoding.UTF8.GetBytes(json);
+            request.uploadHandler = new UploadHandlerRaw(bodyRaw);
+            request.downloadHandler = new DownloadHandlerBuffer();
+            request.SetRequestHeader("Content-Type", "application/json");
+        }
+
+        yield return request.SendWebRequest();
+
+        if (request.result == UnityWebRequest.Result.Success)
+        {
+            Debug.Log($"ScoreSender: Score {finalScore} synchronisé avec le serveur web pour le mode {modeName} !");
+        }
+        else
+        {
+            Debug.LogWarning($"ScoreSender: Notification serveur web indisponible ({request.error}).");
+        }
+    }
+}

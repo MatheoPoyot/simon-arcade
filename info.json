@@ -1,0 +1,14 @@
+{
+  "name": "Simon Arcade",
+  "description": "Le jeu de réflexe culte revisité en version arcade frénétique ! Comprend un mode Principal évolutif (Classique, Rotation, Permutation, Chaos), 4 modes secondaires à modificateurs continus (Turbo Speed, Tournis Non-Stop, Swap Mania, Pur Classique) et un Duo Classique à deux joueurs. Les spectateurs du site peuvent saboter la roue en direct !",
+  "creator": "Mathéo Poyot",
+  "year": 2026,
+  "type": "Reflex / Arcade",
+  "players": "1-2 Joueurs",
+  "catchphrase": "Choisissez votre modificateur et défiez la roue !",
+  "config": {
+    "scoreType": "score",
+    "scoreUnit": "pts",
+    "scoreSort": "desc"
+  }
+}

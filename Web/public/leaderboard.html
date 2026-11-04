@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scores — Simon Arcade</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Audiowide&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <nav id="nav"></nav>
+
+  <main class="wrap">
+    <section>
+      <h1>HALL OF FAME</h1>
+      <p style="color:var(--muted)"><span class="status-dot" id="dot"></span><span id="conn">Connexion…</span> · mis à jour en direct à chaque fin de partie sur la borne.</p>
+      <div class="tabs" id="tabs"></div>
+      <div class="panel">
+        <table class="board">
+          <thead><tr><th>#</th><th>JOUEUR</th><th>DATE</th><th class="score">SCORE</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer>Simon Arcade — Mathéo Poyot · SAÉ MMI Troyes</footer>
+  <script src="/js/common.js"></script>
+  <script>
+    let current = new URLSearchParams(location.search).get('mode') || 'ArcadeEvolution';
+    if (!MODES[current]) current = 'ArcadeEvolution';
+
+    const tabs = document.getElementById('tabs');
+    tabs.innerHTML = Object.entries(MODES).map(([id, m]) =>
+      `<button data-mode="${id}" style="--c:${m.color}">${m.title}</button>`).join('');
+    tabs.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      current = b.dataset.mode;
+      history.replaceState(null, '', `?mode=${current}`);
+      load();
+    });
+
+    function formatDate(s) {
+      const d = new Date(s.includes('T') ? s : s.replace(' ', 'T') + 'Z');
+      return isNaN(d) ? '' : d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
+    }
+
+    async function load(freshId) {
+      tabs.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.mode === current));
+      const rows = document.getElementById('rows');
+      try {
+        const data = await fetch(`/api/scores?mode=${current}&limit=10`).then(r => r.json());
+        rows.innerHTML = data.length
+          ? data.map((s, i) => `
+            <tr class="rank-${i + 1}${s.id === freshId ? ' fresh' : ''}">
+              <td>${String(i + 1).padStart(2, '0')}</td>
+              <td>${escapeHtml(s.player_tag)}</td>
+              <td>${formatDate(s.created_at)}</td>
+              <td class="score">${String(s.score).padStart(6, '0')}</td>
+            </tr>`).join('')
+          : '<tr><td colspan="4" class="empty">Aucun score — sois le premier !</td></tr>';
+      } catch {
+        rows.innerHTML = '<tr><td colspan="4" class="empty">Serveur injoignable.</td></tr>';
+      }
+    }
+
+    connectLive(msg => {
+      if (msg.type === 'score:new' && msg.entry.game_mode === current) load(msg.entry.id);
+    }, online => {
+      document.getElementById('dot').classList.toggle('on', online);
+      document.getElementById('conn').textContent = online ? 'En direct' : 'Hors ligne';
+    });
+
+    load();
+  </script>
+</body>
+</html>

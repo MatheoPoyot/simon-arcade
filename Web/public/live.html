@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Live — Simon Arcade</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Audiowide&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <nav id="nav"></nav>
+
+  <main class="wrap">
+    <section>
+      <h1>LIVE</h1>
+      <p style="color:var(--muted)"><span class="status-dot" id="dot"></span><span id="conn">Connexion…</span></p>
+
+      <div class="live-layout">
+        <div class="panel" id="game-panel">
+          <h2>Sur la borne</h2>
+          <p id="game-status">—</p>
+          <div class="stat-row">
+            <div class="stat"><span class="k">Mode</span><span class="v" id="s-mode">—</span></div>
+            <div class="stat"><span class="k">Round</span><span class="v" id="s-round">—</span></div>
+            <div class="stat"><span class="k">Score</span><span class="v" id="s-score">—</span></div>
+          </div>
+          <p style="color:var(--muted)"><span id="s-viewers">0</span> Glitch(s) connecté(s)</p>
+          <h3>Fil d'actualité</h3>
+          <ul class="feed" id="feed"></ul>
+        </div>
+
+        <div class="panel">
+          <h2>Sabotage</h2>
+          <div class="nick-row">
+            <input id="nick" maxlength="12" placeholder="Ton pseudo" autocomplete="nickname">
+          </div>
+          <div>Énergie du chaos</div>
+          <div class="gauge"><div class="fill" id="gauge-fill"></div><div class="label" id="gauge-label">0 / 100</div></div>
+          <div class="sabotages">
+            <button class="sab" data-kind="rotate" style="--c:#d933ff"><span class="ico">↻</span>ROTATION<span class="cost"></span></button>
+            <button class="sab" data-kind="swap" style="--c:#ff2666"><span class="ico">⇄</span>PERMUTATION<span class="cost"></span></button>
+            <button class="sab" data-kind="speed" style="--c:#ffbf1a"><span class="ico">»</span>TURBO<span class="cost"></span></button>
+            <button class="sab" data-kind="blackout" style="--c:#00e6ff"><span class="ico">◐</span>BLACKOUT<span class="cost"></span></button>
+          </div>
+          <p class="toast" id="toast"></p>
+          <p style="color:var(--muted);font-size:0.95rem">La jauge se remplit pendant les parties, plus vite quand les Glitchs sont nombreux. Le sabotage frappe la roue juste avant le tour du joueur. <strong>Turbo</strong> ampute le chrono, <strong>Blackout</strong> éteint l'écran une seconde. Les modes Pur Classique et Duo Classique y sont insensibles.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>Simon Arcade — Mathéo Poyot · SAÉ MMI Troyes</footer>
+  <script src="/js/common.js"></script>
+  <script>
+    const $ = id => document.getElementById(id);
+    const nickInput = $('nick');
+    try { nickInput.value = localStorage.getItem('simon-nick') || ''; } catch { /* stockage indisponible */ }
+    nickInput.addEventListener('change', () => { try { localStorage.setItem('simon-nick', nickInput.value); } catch { } });
+
+    let state = null;
+    let myCooldownUntil = 0;
+    const buttons = [...document.querySelectorAll('.sab')];
+
+    function showToast(text, ok) {
+      const t = $('toast');
+      t.textContent = text;
+      t.className = 'toast ' + (ok ? 'ok' : 'err');
+    }
+
+    function addFeed(text, kind) {
+      const li = document.createElement('li');
+      li.className = kind || '';
+      li.textContent = text;
+      const feed = $('feed');
+      feed.prepend(li);
+      while (feed.children.length > 30) feed.lastChild.remove();
+    }
+
+    function refreshButtons() {
+      if (!state) return;
+      const live = state.arcadeOnline && state.game.live;
+      const now = Date.now();
+      buttons.forEach(b => {
+        const cost = state.sabotage.costs[b.dataset.kind];
+        const wait = Math.ceil((myCooldownUntil - now) / 1000);
+        b.querySelector('.cost').textContent = wait > 0 ? `${wait}s` : `${cost} ⚡`;
+        b.disabled = !live || state.sabotage.energy < cost || wait > 0;
+      });
+    }
+
+    function applyState(s) {
+      state = s;
+      const g = s.game;
+      $('s-viewers').textContent = s.viewers;
+      $('s-mode').textContent = g.mode ? modeTitle(g.mode) : '—';
+      $('s-mode').style.fontSize = '0.6rem';
+      $('s-round').textContent = g.live || g.round ? String(g.round).padStart(2, '0') : '—';
+      $('s-score').textContent = g.live || g.score ? String(g.score).padStart(6, '0') : '—';
+      $('game-status').textContent = !s.arcadeOnline ? '🔌 Borne hors ligne'
+        : g.live ? (g.mode === 'ClassicDuo' ? `🎮 Partie en cours — au tour du joueur ${g.player}` : '🎮 Partie en cours !')
+        : '⏳ En attente d\'un joueur…';
+      const pct = Math.round(100 * s.sabotage.energy / s.sabotage.max);
+      $('gauge-fill').style.width = pct + '%';
+      $('gauge-label').textContent = `${s.sabotage.energy} / ${s.sabotage.max}`;
+      refreshButtons();
+    }
+
+    const live = connectLive(msg => {
+      switch (msg.type) {
+        case 'state': applyState(msg); break;
+        case 'feed': addFeed(msg.text, msg.kind); if (msg.kind === 'hit') { $('game-panel').classList.remove('shake'); void $('game-panel').offsetWidth; $('game-panel').classList.add('shake'); } break;
+        case 'score:new': addFeed(`🏆 ${msg.entry.player_tag} enregistre ${msg.entry.score} pts en ${modeTitle(msg.entry.game_mode)}`, 'score'); break;
+        case 'sabotage:accepted': myCooldownUntil = Date.now() + msg.cooldown; showToast('Sabotage envoyé ! Il frappera juste avant le prochain tour du joueur.', true); refreshButtons(); break;
+        case 'sabotage:rejected': showToast(msg.reason, false); break;
+      }
+    }, online => {
+      $('dot').classList.toggle('on', online);
+      $('conn').textContent = online ? 'Connecté au serveur' : 'Reconnexion…';
+      if (!online) buttons.forEach(b => b.disabled = true);
+    });
+
+    buttons.forEach(b => b.addEventListener('click', () => {
+      live.send({ type: 'sabotage:request', kind: b.dataset.kind, nick: nickInput.value });
+    }));
+
+    setInterval(refreshButtons, 500);
+  </script>
+</body>
+</html>
