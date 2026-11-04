@@ -24,6 +24,7 @@ public class ArcadeAudioSynthesizer : MonoBehaviour
 
     private const int SampleRate = 44100;
     private AudioClip[] proceduralSlotClips = new AudioClip[4];
+    private AudioClip[] playerNoteClips = new AudioClip[4];
     private AudioClip twistRotateClip;
     private AudioClip twistSwapClip;
     private AudioClip tickClip;
@@ -94,6 +95,7 @@ public class ArcadeAudioSynthesizer : MonoBehaviour
         for (int i = 0; i < 4; i++)
         {
             proceduralSlotClips[i] = CreateArcadeToneClip($"SlotTone_{i}", slotFrequencies[i], 0.35f, WaveType.RetroSquare);
+            playerNoteClips[i] = CreatePluckClip($"PlayerNote_{i}", slotFrequencies[i], 0.28f);
         }
 
         // 2. Twist Rotate (Sweep de fréquence montant)
@@ -169,6 +171,23 @@ public class ArcadeAudioSynthesizer : MonoBehaviour
             toneSource.pitch = 1.0f;
             toneSource.PlayOneShot(proceduralSlotClips[slotIndex], 0.85f);
         }
+    }
+
+    /// <summary>
+    /// Note jouée par le joueur : même hauteur que le quadrant, mais attaque plus franche que pendant la démonstration
+    /// </summary>
+    public void PlayPlayerNote(int slotIndex)
+    {
+        if (slotIndex < 0 || slotIndex >= 4) return;
+
+        if (customSlotTones != null && customSlotTones.Length > slotIndex && customSlotTones[slotIndex] != null)
+        {
+            toneSource.PlayOneShot(customSlotTones[slotIndex]);
+            return;
+        }
+
+        if (playerNoteClips[slotIndex] != null)
+            toneSource.PlayOneShot(playerNoteClips[slotIndex], 0.9f);
     }
 
     public void PlayTwistSound(bool isSwap)
@@ -407,6 +426,31 @@ public class ArcadeAudioSynthesizer : MonoBehaviour
         }
 
         AudioClip clip = AudioClip.Create(name, totalSamples, 1, SampleRate, false);
+        clip.SetData(samples, 0);
+        return clip;
+    }
+
+    private AudioClip CreatePluckClip(string name, float freq, float duration)
+    {
+        int sampleCount = (int)(SampleRate * duration);
+        float[] samples = new float[sampleCount];
+
+        for (int i = 0; i < sampleCount; i++)
+        {
+            float t = (float)i / SampleRate;
+            float progress = (float)i / sampleCount;
+            float phase = 2f * Mathf.PI * freq * t;
+
+            // Fondamentale, octave et quinte de l'octave : les aigus retombent plus vite que la note
+            float body = Mathf.Sin(phase) * Mathf.Exp(-4f * progress);
+            float octave = 0.55f * Mathf.Sin(phase * 2f) * Mathf.Exp(-7f * progress);
+            float sparkle = 0.3f * Mathf.Sin(phase * 3f) * Mathf.Exp(-14f * progress);
+            float attack = Mathf.Min(1f, i / (SampleRate * 0.002f));
+
+            samples[i] = (body + octave + sparkle) * attack * 0.55f;
+        }
+
+        AudioClip clip = AudioClip.Create(name, sampleCount, 1, SampleRate, false);
         clip.SetData(samples, 0);
         return clip;
     }

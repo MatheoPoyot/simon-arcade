@@ -28,6 +28,9 @@ public class ArcadeLink : MonoBehaviour
     /// <summary>Sabotage reçu du site : (type, pseudo du saboteur)</summary>
     public event Action<string, string> OnSabotage;
 
+    /// <summary>Score enregistré par le site : (mode, score, pseudo)</summary>
+    public event Action<string, int, string> OnScoreRecorded;
+
     public bool IsConnected { get; private set; }
 
     [Serializable]
@@ -45,11 +48,20 @@ public class ArcadeLink : MonoBehaviour
 
 #pragma warning disable 0649 // champs remplis par JsonUtility
     [Serializable]
+    private class ScoreEntry
+    {
+        public string player_tag;
+        public int score;
+        public string game_mode;
+    }
+
+    [Serializable]
     private class InMessage
     {
         public string type;
         public string kind;
         public string by;
+        public ScoreEntry entry;
     }
 #pragma warning restore 0649
 
@@ -100,6 +112,10 @@ public class ArcadeLink : MonoBehaviour
         if (msg != null && msg.type == "sabotage" && !string.IsNullOrEmpty(msg.kind))
         {
             OnSabotage?.Invoke(msg.kind, string.IsNullOrEmpty(msg.by) ? "Anonyme" : msg.by);
+        }
+        else if (msg != null && msg.type == "score:new" && msg.entry != null)
+        {
+            OnScoreRecorded?.Invoke(msg.entry.game_mode, msg.entry.score, msg.entry.player_tag);
         }
     }
 

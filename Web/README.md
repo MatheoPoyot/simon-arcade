@@ -28,6 +28,7 @@ Le site est alors sur http://localhost:5000. Pour lancer en mode développement 
 | --- | --- | --- |
 | POST | `/api/scores` | `{player_tag, score, game_mode}` envoyé par `ScoreSender` à la fin d'une partie |
 | GET | `/api/scores?mode=ArcadeEvolution&limit=10` | Top d'un mode |
+| GET | `/api/records` | Meilleur score de chaque mode, affiché dans le menu du jeu et sur la page d'accueil |
 | GET | `/api/posts` | Articles du blog |
 
 ## WebSocket `/ws`

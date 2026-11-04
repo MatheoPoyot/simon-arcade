@@ -181,6 +181,9 @@ public class GameManager : MonoBehaviour
         if (arcadeLink != null)
             arcadeLink.OnSabotage += HandleSabotageReceived;
 
+        if (ScoreBoard.Instance != null)
+            ScoreBoard.Instance.OnRecordsChanged += HandleRecordsChanged;
+
         // Affichage de l'écran d'accueil de sélection des modes
         ShowModeSelectScreen();
     }
@@ -189,6 +192,9 @@ public class GameManager : MonoBehaviour
     {
         if (arcadeLink != null)
             arcadeLink.OnSabotage -= HandleSabotageReceived;
+
+        if (ScoreBoard.Instance != null)
+            ScoreBoard.Instance.OnRecordsChanged -= HandleRecordsChanged;
     }
 
     private void EnsureDependencies()
@@ -219,6 +225,12 @@ public class GameManager : MonoBehaviour
         {
             GameObject audioGo = new GameObject("ArcadeAudioSynthesizer");
             audioGo.AddComponent<ArcadeAudioSynthesizer>();
+        }
+
+        if (FindFirstObjectByType<ScoreBoard>() == null)
+        {
+            GameObject boardGo = new GameObject("ScoreBoard");
+            boardGo.AddComponent<ScoreBoard>();
         }
 
         if (FindFirstObjectByType<ArcadeMusicPlayer>() == null)
@@ -295,7 +307,6 @@ public class GameManager : MonoBehaviour
         string[] titles = new string[allModes.Length];
         string[] tags = new string[allModes.Length];
         string[] descriptions = new string[allModes.Length];
-        int[] highscores = new int[allModes.Length];
         Color[] colors = new Color[allModes.Length];
 
         for (int i = 0; i < allModes.Length; i++)
@@ -303,14 +314,41 @@ public class GameManager : MonoBehaviour
             titles[i] = GameModeInfo.GetTitle(allModes[i]);
             tags[i] = GameModeInfo.GetTag(allModes[i]);
             descriptions[i] = GameModeInfo.GetDescription(allModes[i]);
-            highscores[i] = PlayerPrefs.GetInt($"HighScore_{allModes[i]}", 0);
             colors[i] = GameModeInfo.GetColor(allModes[i]);
         }
 
+        ReadRecords(out int[] highscores, out string[] holders);
+
         if (ArcadeHUD.Instance != null)
         {
-            ArcadeHUD.Instance.SetupModeMenu(titles, tags, descriptions, highscores, colors, selectedModeIndex);
+            ArcadeHUD.Instance.SetupModeMenu(titles, tags, descriptions, highscores, holders, colors, selectedModeIndex);
         }
+
+        if (ScoreBoard.Instance != null)
+            ScoreBoard.Instance.Refresh();
+    }
+
+    private void ReadRecords(out int[] highscores, out string[] holders)
+    {
+        highscores = new int[allModes.Length];
+        holders = new string[allModes.Length];
+
+        if (ScoreBoard.Instance == null) return;
+
+        for (int i = 0; i < allModes.Length; i++)
+        {
+            ScoreBoard.Record record = ScoreBoard.Instance.GetRecord(allModes[i]);
+            highscores[i] = record.score;
+            holders[i] = record.holder;
+        }
+    }
+
+    private void HandleRecordsChanged()
+    {
+        if (currentState != GameState.ModeSelect || ArcadeHUD.Instance == null) return;
+
+        ReadRecords(out int[] highscores, out string[] holders);
+        ArcadeHUD.Instance.SetModeRecords(highscores, holders);
     }
 
     private void Update()
@@ -562,8 +600,12 @@ public class GameManager : MonoBehaviour
         playerStep = 0;
         lastStepTime = Time.time;
 
+        // Le joueur a la main : la musique revient, avec sa couche la plus entraînante
         if (ArcadeMusicPlayer.Instance != null)
+        {
             ArcadeMusicPlayer.Instance.SetDucked(false);
+            ArcadeMusicPlayer.Instance.SetPlayerTurn(true);
+        }
 
         // Duo : chaque joueur repart de zéro combo (en solo le combo persiste entre manches)
         if (IsDuo) comboCount = 1;
@@ -819,7 +861,9 @@ public class GameManager : MonoBehaviour
         int targetSlot = wheel.GetSlotIndexAtPhysicalDirection(stickDir);
 
         // Illumination du quadrant physique + gerbe d'étincelles
-        StartCoroutine(wheel.HighlightSlot(targetSlot, 0.16f, true));
+        StartCoroutine(wheel.HighlightSlot(targetSlot, 0.16f, false));
+        if (ArcadeAudioSynthesizer.Instance != null)
+            ArcadeAudioSynthesizer.Instance.PlayPlayerNote(targetSlot);
         if (JuiceController.Instance != null)
             JuiceController.Instance.SpawnBurst(wheel.GetSlotWorldCenter(targetSlot), wheel.GetSlotColor(targetSlot));
 
@@ -896,6 +940,9 @@ public class GameManager : MonoBehaviour
     /// </summary>
     private IEnumerator DuoSwitchPlayerRoutine()
     {
+        if (ArcadeMusicPlayer.Instance != null)
+            ArcadeMusicPlayer.Instance.SetPlayerTurn(false);
+
         if (ArcadeHUD.Instance != null)
         {
             ArcadeHUD.Instance.SetTimerVisible(false);
@@ -921,6 +968,9 @@ public class GameManager : MonoBehaviour
 
     private IEnumerator RoundSuccessRoutine()
     {
+        if (ArcadeMusicPlayer.Instance != null)
+            ArcadeMusicPlayer.Instance.SetPlayerTurn(false);
+
         if (ArcadeHUD.Instance != null)
         {
             ArcadeHUD.Instance.ShowStatus("PARFAIT !", new Color(0.2f, 1f, 0.4f), 1.4f);
@@ -1015,15 +1065,9 @@ public class GameManager : MonoBehaviour
 
         yield return new WaitForSeconds(0.4f);
 
-        // 1. Sauvegarde du Highscore local dédié à CE mode
-        string prefKey = $"HighScore_{activeMode}";
-        int previousBest = PlayerPrefs.GetInt(prefKey, 0);
+        // 1. Comparaison au record du mode, le même que sur le site et la borne
+        int previousBest = ScoreBoard.Instance != null ? ScoreBoard.Instance.GetRecord(activeMode).score : 0;
         bool isNewRecord = score > previousBest;
-        if (isNewRecord)
-        {
-            PlayerPrefs.SetInt(prefKey, score);
-            PlayerPrefs.Save();
-        }
 
         if (ArcadeAudioSynthesizer.Instance != null)
         {
@@ -1042,12 +1086,13 @@ public class GameManager : MonoBehaviour
         yield return new WaitForSeconds(1.2f);
 
         // 2. Intégration Highscores de la borne Anatidae sous le slug spécifique à ce mode
+        // Réinitialisé pour savoir si ce joueur a bien saisi un nom, et ne pas reprendre celui du précédent
+        Anatidae.HighscoreManager.PlayerName = null;
+
         if (Anatidae.HighscoreManager.Instance != null)
         {
             if (Anatidae.HighscoreManager.IsHighscore(score))
             {
-                // Réinitialisé pour savoir si le joueur a bien saisi un nom
-                Anatidae.HighscoreManager.PlayerName = null;
                 Anatidae.HighscoreManager.ShowHighscoreInput(score);
             }
             else
@@ -1078,7 +1123,18 @@ public class GameManager : MonoBehaviour
 
         string playerTag = string.IsNullOrEmpty(Anatidae.HighscoreManager.PlayerName) ? "???" : Anatidae.HighscoreManager.PlayerName;
 
+        // Une partie à zéro point n'a pas sa place au classement
+        if (finalScore <= 0) yield break;
+
+        if (ScoreBoard.Instance != null)
+            ScoreBoard.Instance.ReportScore(mode, finalScore, playerTag);
+
         if (scoreSender != null)
-            scoreSender.SendScore(playerTag, finalScore, mode);
+        {
+            scoreSender.SendScore(playerTag, finalScore, mode, () =>
+            {
+                if (ScoreBoard.Instance != null) ScoreBoard.Instance.Refresh();
+            });
+        }
     }
 }

@@ -22,12 +22,23 @@ public class ScoreSender : MonoBehaviour
         public string game_mode;
     }
 
-    public void SendScore(string tag, int finalScore, GameMode mode)
+    public void SendScore(string tag, int finalScore, GameMode mode, System.Action onSent = null)
     {
-        StartCoroutine(PostScoreRoutine(tag, finalScore, mode.ToString()));
+        StartCoroutine(PostScoreRoutine(tag, finalScore, mode.ToString(), onSent));
     }
 
-    private IEnumerator PostScoreRoutine(string tag, int finalScore, string modeName)
+    /// <summary>
+    /// Requête de lecture des records par mode, par le même chemin que l'envoi des scores
+    /// </summary>
+    public UnityWebRequest CreateRecordsRequest()
+    {
+        string url = apiUrl.Replace("/api/scores", "/api/records");
+        return useAnatidaeProxy && Application.platform == RuntimePlatform.WebGLPlayer
+            ? AnatidaeProxyWebRequest.Get(url)
+            : UnityWebRequest.Get(url);
+    }
+
+    private IEnumerator PostScoreRoutine(string tag, int finalScore, string modeName, System.Action onSent)
     {
         ScorePayload data = new ScorePayload
         {
@@ -62,5 +73,7 @@ public class ScoreSender : MonoBehaviour
         {
             Debug.LogWarning($"ScoreSender: Notification serveur web indisponible ({request.error}).");
         }
+
+        onSent?.Invoke();
     }
 }

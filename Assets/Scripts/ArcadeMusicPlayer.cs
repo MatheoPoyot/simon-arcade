@@ -9,6 +9,7 @@ using UnityEngine;
 ///   jamais par le pitch, qui désaccorderait la musique par rapport aux notes jouées
 /// - Génération répartie sur plusieurs images pour ne pas figer le chargement WebGL
 /// - Fondu enchaîné entre les boucles, volume réduit pendant la démonstration de la séquence
+/// - Couche « tour du joueur » calée sur chaque boucle : mélodie syncopée et clap, qui entre dès que le joueur a la main
 /// </summary>
 public class ArcadeMusicPlayer : MonoBehaviour
 {
@@ -19,6 +20,9 @@ public class ArcadeMusicPlayer : MonoBehaviour
     [Tooltip("Facteur de volume pendant la démonstration de la séquence")]
     [SerializeField] private float duckedFactor = 0.45f;
     [SerializeField] private float fadeDuration = 0.8f;
+    [Tooltip("Volume de la couche jouée pendant le tour du joueur, par rapport à la musique")]
+    [SerializeField] private float playerLayerVolume = 0.9f;
+    [SerializeField] private float playerLayerFade = 0.15f;
 
     [Header("Paliers de partie")]
     [SerializeField] private int secondTierRound = 5;
@@ -33,7 +37,10 @@ public class ArcadeMusicPlayer : MonoBehaviour
     private const int TrackCount = 4;
     private const int NoTrack = -1;
 
+    private static readonly float[] TrackBpm = { 92f, 112f, 126f, 140f };
+
     private readonly AudioClip[] clips = new AudioClip[TrackCount];
+    private readonly AudioClip[] playerLayers = new AudioClip[TrackCount];
     private readonly AudioSource[] sources = new AudioSource[2];
     private readonly float[] levels = new float[2];
     private readonly float[] targets = new float[2];
@@ -43,6 +50,9 @@ public class ArcadeMusicPlayer : MonoBehaviour
     private int wantedTrack = NoTrack;
     private float duck = 1f;
     private float duckTarget = 1f;
+    private AudioSource layerSource;
+    private float layerLevel;
+    private float layerTarget;
 
     // Accords de la boucle : La, Fa# mineur, Ré, Mi (notes MIDI)
     private static readonly int[][] Chords =
@@ -54,7 +64,8 @@ public class ArcadeMusicPlayer : MonoBehaviour
     };
     private static readonly int[] BassNotes = { 45, 42, 38, 40 };
 
-    public bool IsReady => clips[TrackCount - 1] != null;
+    public bool IsReady => playerLayers[TrackCount - 1] != null;
+    public bool IsLayerAudible => layerSource != null && layerSource.isPlaying && layerLevel > 0f;
     public bool IsPlaying => sources[activeSource] != null && sources[activeSource].isPlaying;
     public int CurrentTrack => currentTrack;
 
@@ -70,6 +81,11 @@ public class ArcadeMusicPlayer : MonoBehaviour
             sources[i].loop = true;
             sources[i].volume = 0f;
         }
+
+        layerSource = gameObject.AddComponent<AudioSource>();
+        layerSource.playOnAwake = false;
+        layerSource.loop = true;
+        layerSource.volume = 0f;
 
         StartCoroutine(GenerateTracks());
     }
@@ -98,11 +114,20 @@ public class ArcadeMusicPlayer : MonoBehaviour
         duckTarget = ducked ? duckedFactor : 1f;
     }
 
+    /// <summary>
+    /// Fait entrer ou sortir la couche entraînante, jouée seulement quand le joueur a la main
+    /// </summary>
+    public void SetPlayerTurn(bool playerTurn)
+    {
+        layerTarget = playerTurn ? 1f : 0f;
+    }
+
     public void Stop()
     {
         wantedTrack = NoTrack;
         currentTrack = NoTrack;
         duckTarget = 1f;
+        layerTarget = 0f;
         targets[0] = 0f;
         targets[1] = 0f;
     }
@@ -120,6 +145,11 @@ public class ArcadeMusicPlayer : MonoBehaviour
         sources[activeSource].Play();
         targets[activeSource] = 1f;
         currentTrack = wantedTrack;
+
+        // Lancée dans la même image que la boucle et de même longueur : elle reste calée dessus
+        layerSource.Stop();
+        layerSource.clip = playerLayers[wantedTrack];
+        if (layerSource.clip != null) layerSource.Play();
     }
 
     private void Update()
@@ -133,6 +163,11 @@ public class ArcadeMusicPlayer : MonoBehaviour
             sources[i].volume = levels[i] * duck * musicVolume;
             if (levels[i] <= 0f && targets[i] <= 0f && sources[i].isPlaying) sources[i].Stop();
         }
+
+        float layerStep = Time.unscaledDeltaTime / Mathf.Max(0.01f, playerLayerFade);
+        layerLevel = Mathf.MoveTowards(layerLevel, layerTarget, layerStep);
+        layerSource.volume = layerLevel * duck * musicVolume * playerLayerVolume;
+        if (currentTrack == NoTrack && layerLevel <= 0f && layerSource.isPlaying) layerSource.Stop();
     }
 
     #endregion
@@ -154,17 +189,19 @@ public class ArcadeMusicPlayer : MonoBehaviour
     private const int VoiceKick = 3;
     private const int VoiceSnare = 4;
     private const int VoiceHat = 5;
+    private const int VoiceLead = 6;
 
     private IEnumerator GenerateTracks()
     {
-        yield return Render(MenuTrack, "MusicMenu", 92f, ComposeMenu());
+        yield return Render(clips, MenuTrack, "MusicMenu", ComposeMenu());
         SwitchTrack();
-        yield return Render(1, "MusicGame1", 112f, ComposeGame(1));
-        SwitchTrack();
-        yield return Render(2, "MusicGame2", 126f, ComposeGame(2));
-        SwitchTrack();
-        yield return Render(3, "MusicGame3", 140f, ComposeGame(3));
-        SwitchTrack();
+
+        for (int tier = 1; tier < TrackCount; tier++)
+        {
+            yield return Render(clips, tier, $"MusicGame{tier}", ComposeGame(tier));
+            yield return Render(playerLayers, tier, $"MusicPlayer{tier}", ComposePlayerLayer(tier));
+            SwitchTrack();
+        }
     }
 
     private static float MidiToFrequency(int midi) => 440f * Mathf.Pow(2f, (midi - 69) / 12f);
@@ -259,9 +296,52 @@ public class ArcadeMusicPlayer : MonoBehaviour
         return notes;
     }
 
-    private IEnumerator Render(int track, string clipName, float bpm, List<Note> notes)
+    /// <summary>
+    /// Couche du tour du joueur : mélodie en rythme syncopé 3-3-2, clap sur les temps 2 et 4,
+    /// grosse caisse doublée et charleston ouvert à contretemps
+    /// </summary>
+    private static List<Note> ComposePlayerLayer(int tier)
     {
-        int samplesPerStep = Mathf.RoundToInt(SampleRate * 60f / bpm / 4f);
+        // Position de chaque note dans l'accord (3 = tonique à l'octave), sur 2 mesures
+        int[] hookSteps = { 0, 3, 6, 8, 11, 14, 16, 19, 22, 24, 26, 28, 30 };
+        int[] hookTones = { 2, 1, 2, 3, 2, 1, 0, 1, 2, 3, 2, 1, 2 };
+
+        var notes = new List<Note>();
+        int chordSteps = StepsPerBar * 2;
+        int total = chordSteps * Chords.Length;
+
+        for (int c = 0; c < Chords.Length; c++)
+        {
+            int start = c * chordSteps;
+            int[] chord = Chords[c];
+
+            for (int n = 0; n < hookSteps.Length; n++)
+            {
+                int tone = hookTones[n];
+                int midi = (tone == 3 ? chord[0] + 12 : chord[tone]) + 12;
+                AddNote(notes, VoiceLead, start + hookSteps[n], 3, midi, 0.42f);
+
+                // Au dernier palier, la mélodie est doublée à l'octave
+                if (tier == 3) AddNote(notes, VoiceLead, start + hookSteps[n], 3, midi + 12, 0.16f);
+            }
+        }
+
+        for (int s = 0; s < total; s += 4)
+        {
+            if (s % 8 == 4) AddNote(notes, VoiceSnare, s, 3, 0, 0.6f);
+            AddNote(notes, VoiceHat, s + 2, 2, 0, 0.3f);
+        }
+
+        // Relance de grosse caisse à la fin de chaque mesure
+        for (int s = StepsPerBar - 2; s < total; s += StepsPerBar)
+            AddNote(notes, VoiceKick, s, 2, 0, 0.6f);
+
+        return notes;
+    }
+
+    private IEnumerator Render(AudioClip[] target, int track, string clipName, List<Note> notes)
+    {
+        int samplesPerStep = Mathf.RoundToInt(SampleRate * 60f / TrackBpm[track] / 4f);
         int total = samplesPerStep * StepsPerBar * BarCount;
         var buffer = new float[total];
         var random = new System.Random(track + 11);
@@ -288,7 +368,7 @@ public class ArcadeMusicPlayer : MonoBehaviour
 
         AudioClip clip = AudioClip.Create(clipName, total, 1, SampleRate, false);
         clip.SetData(buffer, 0);
-        clips[track] = clip;
+        target[track] = clip;
     }
 
     private static int TailSamples(int voice) => voice == VoicePad ? SampleRate / 3 : SampleRate / 8;
@@ -327,6 +407,13 @@ public class ArcadeMusicPlayer : MonoBehaviour
                     float arpPhase = omega * i;
                     sample = (Mathf.Sin(arpPhase) > 0f ? 0.5f : -0.5f) + 0.5f * Mathf.Sin(arpPhase);
                     sample *= Mathf.Exp(-9f * progress) * Mathf.Min(1f, i / 40f);
+                    break;
+
+                case VoiceLead:
+                    // Son brillant avec un léger vibrato
+                    float leadPhase = omega * i + 0.25f * Mathf.Sin(2f * Mathf.PI * 5.5f * t);
+                    sample = Mathf.Sin(leadPhase) + 0.5f * Mathf.Sin(leadPhase * 2f) + 0.33f * Mathf.Sin(leadPhase * 3f) + 0.2f * Mathf.Sin(leadPhase * 4f);
+                    sample *= 0.5f * Mathf.Exp(-3.5f * progress) * Mathf.Min(1f, i / 50f);
                     break;
 
                 case VoiceKick:

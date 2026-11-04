@@ -9,7 +9,7 @@ const path = require('path');
 const fs = require('fs');
 const express = require('express');
 const { WebSocketServer } = require('ws');
-const { GAME_MODES, addScore, topScores, recentScores } = require('./db');
+const { GAME_MODES, addScore, topScores, recentScores, modeRecords } = require('./db');
 const { SabotageArbiter, VIEWER_COOLDOWN_MS } = require('./sabotage');
 
 const PORT = process.env.PORT || 5000;
@@ -38,16 +38,21 @@ function cleanTag(tag) {
 app.post('/api/scores', (req, res) => {
   const { player_tag, score, game_mode } = req.body || {};
   const value = Number(score);
-  if (!Number.isInteger(value) || value < 0 || value > 10_000_000) {
+  if (!Number.isInteger(value) || value <= 0 || value > 10_000_000) {
     return res.status(400).json({ error: 'score invalide' });
   }
   if (!GAME_MODES.includes(game_mode)) {
     return res.status(400).json({ error: 'game_mode inconnu' });
   }
   const entry = addScore(cleanTag(player_tag), value, game_mode);
-  broadcastViewers({ type: 'score:new', entry });
+  // La borne le reçoit aussi : son menu affiche le même record que le site
+  const message = { type: 'score:new', entry };
+  broadcastViewers(message);
+  send(arcade, message);
   res.status(201).json(entry);
 });
+
+app.get('/api/records', (req, res) => res.json({ records: modeRecords() }));
 
 app.get('/api/scores', (req, res) => {
   const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 10));

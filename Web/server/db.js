@@ -39,4 +39,9 @@ function recentScores(limit) {
   return recentStmt.all(limit);
 }
 
-module.exports = { GAME_MODES, addScore, topScores, recentScores };
+// Meilleur score de chaque mode, départagé comme le classement (le plus ancien d'abord)
+function modeRecords() {
+  return GAME_MODES.flatMap(mode => topStmt.all(mode, 1));
+}
+
+module.exports = { GAME_MODES, addScore, topScores, recentScores, modeRecords };

@@ -82,6 +82,7 @@ public class ArcadeHUD : MonoBehaviour
     private string[] cachedModeTags;
     private string[] cachedModeDescriptions;
     private int[] cachedModeHighscores;
+    private string[] cachedModeHolders;
     private Color[] cachedModeColors;
     private int currentSelectedMode = 0;
 
@@ -123,12 +124,13 @@ public class ArcadeHUD : MonoBehaviour
 
     #region Configuration du Menu de Sélection des Modes
 
-    public void SetupModeMenu(string[] titles, string[] tags, string[] descriptions, int[] highscores, Color[] colors, int initialIndex)
+    public void SetupModeMenu(string[] titles, string[] tags, string[] descriptions, int[] highscores, string[] holders, Color[] colors, int initialIndex)
     {
         cachedModeTitles = titles;
         cachedModeTags = tags;
         cachedModeDescriptions = descriptions;
         cachedModeHighscores = highscores;
+        cachedModeHolders = holders;
         cachedModeColors = colors;
         currentSelectedMode = initialIndex;
 
@@ -137,6 +139,28 @@ public class ArcadeHUD : MonoBehaviour
         if (gameOverPanel != null) gameOverPanel.SetActive(false);
 
         RefreshModeCard();
+    }
+
+    /// <summary>
+    /// Met à jour les records du menu sans relancer l'animation de la carte
+    /// </summary>
+    public void SetModeRecords(int[] highscores, string[] holders)
+    {
+        cachedModeHighscores = highscores;
+        cachedModeHolders = holders;
+        RefreshModeRecord();
+    }
+
+    private void RefreshModeRecord()
+    {
+        if (modeHighscoreText == null || cachedModeHighscores == null) return;
+        int idx = Mathf.Clamp(currentSelectedMode, 0, cachedModeHighscores.Length - 1);
+
+        string holder = cachedModeHolders != null ? cachedModeHolders[idx] : "";
+        modeHighscoreText.text = string.IsNullOrEmpty(holder)
+            ? $"RECORD DU MODE : {cachedModeHighscores[idx]:D6} PTS"
+            : $"RECORD : {cachedModeHighscores[idx]:D6} PTS PAR {holder}";
+        modeHighscoreText.color = new Color(1f, 0.85f, 0.2f);
     }
 
     public void SetSelectedMode(int modeIndex)
@@ -217,11 +241,7 @@ public class ArcadeHUD : MonoBehaviour
             modeDescriptionText.text = cachedModeDescriptions[idx];
         }
 
-        if (modeHighscoreText != null && cachedModeHighscores != null)
-        {
-            modeHighscoreText.text = $"RECORD DU MODE : {cachedModeHighscores[idx]:D6} PTS";
-            modeHighscoreText.color = new Color(1f, 0.85f, 0.2f);
-        }
+        RefreshModeRecord();
 
         if (modeCardBorder != null)
         {
@@ -493,7 +513,7 @@ public class ArcadeHUD : MonoBehaviour
             if (isNewRecord)
             {
                 gameOverRecordBadgeText.gameObject.SetActive(true);
-                gameOverRecordBadgeText.text = "* NOUVEAU RECORD PERSONNEL ! *";
+                gameOverRecordBadgeText.text = "* NOUVEAU RECORD ! *";
                 gameOverRecordBadgeText.color = new Color(1f, 0.85f, 0.1f);
             }
             else
