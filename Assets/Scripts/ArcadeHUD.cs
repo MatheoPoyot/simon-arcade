@@ -75,6 +75,7 @@ public class ArcadeHUD : MonoBehaviour
     private bool cardPositionsCached;
     private Color scoreBaseColor = Color.white;
     private float statusBannerBaseScale = 1f;
+    private ModePreview modePreview;
 
     // Métadonnées du menu des modes
     private string[] cachedModeTitles;
@@ -225,6 +226,11 @@ public class ArcadeHUD : MonoBehaviour
         if (modeCardBorder != null)
         {
             modeCardBorder.color = col;
+        }
+
+        if (modePreview != null)
+        {
+            modePreview.ShowMode((GameMode)idx);
         }
     }
 
@@ -645,6 +651,46 @@ public class ArcadeHUD : MonoBehaviour
         ApplyArcadeHelpTexts(rects);
     }
 
+    /// <summary>
+    /// Deux colonnes sous le titre : texte et record à gauche, mini-roue animée à droite.
+    /// La mise en page n'est posée qu'une fois, pour conserver les retouches faites dans la scène.
+    /// </summary>
+    private void SetupModePreview()
+    {
+        RectTransform card = modeCardBorder != null ? modeCardBorder.rectTransform.parent as RectTransform : null;
+        if (card == null) return;
+
+        Transform anchor = card.Find("PreviewAnchor");
+        if (anchor != null)
+        {
+            modePreview = anchor.GetComponent<ModePreview>();
+            return;
+        }
+
+        if (modeDescriptionText != null)
+        {
+            modeDescriptionText.rectTransform.anchoredPosition = new Vector2(-150f, -5f);
+            modeDescriptionText.rectTransform.sizeDelta = new Vector2(400f, 170f);
+        }
+
+        if (modeHighscoreText != null)
+        {
+            modeHighscoreText.rectTransform.anchoredPosition = new Vector2(-150f, 35f);
+            modeHighscoreText.rectTransform.sizeDelta = new Vector2(410f, 40f);
+        }
+
+        var anchorGo = new GameObject("PreviewAnchor", typeof(RectTransform), typeof(ModePreview));
+        var rect = anchorGo.GetComponent<RectTransform>();
+        rect.SetParent(card, false);
+        rect.sizeDelta = new Vector2(240f, 240f);
+        rect.anchoredPosition = new Vector2(205f, -45f);
+
+        modePreview = anchorGo.GetComponent<ModePreview>();
+
+        // Hors mode Play, Awake ne s'exécute pas : la scène doit quand même recevoir la mini-roue
+        if (!Application.isPlaying) modePreview.Build();
+    }
+
     private static void ScaleBlock(Dictionary<string, RectTransform> rects, string name, float scale, Vector2? position = null)
     {
         if (!rects.TryGetValue(name, out RectTransform rt)) return;
@@ -715,6 +761,7 @@ public class ArcadeHUD : MonoBehaviour
                 ApplyNeonLayout(root);
                 neonApplied = true;
             }
+            SetupModePreview();
             CacheCardPositions();
         }
 

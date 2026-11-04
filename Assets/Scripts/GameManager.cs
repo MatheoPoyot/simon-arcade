@@ -134,6 +134,9 @@ public class GameManager : MonoBehaviour
     private float remainingTime = 5f;
     private float lastTickSecond = -1f;
 
+    // L'écran de fin n'écoute les commandes qu'une fois la saisie du nom terminée
+    private bool gameOverInputReady = false;
+
     // Sabotages
     private readonly Queue<PendingSabotage> pendingSabotages = new Queue<PendingSabotage>();
     private bool sabotagedThisRound = false;
@@ -218,6 +221,12 @@ public class GameManager : MonoBehaviour
             audioGo.AddComponent<ArcadeAudioSynthesizer>();
         }
 
+        if (FindFirstObjectByType<ArcadeMusicPlayer>() == null)
+        {
+            GameObject musicGo = new GameObject("ArcadeMusicPlayer");
+            musicGo.AddComponent<ArcadeMusicPlayer>();
+        }
+
         // Style néon : post-processing (bloom) et fond animé
         if (FindFirstObjectByType<NeonPostFX>() == null)
         {
@@ -275,7 +284,12 @@ public class GameManager : MonoBehaviour
         if (wheel != null)
         {
             wheel.ResetWheelToDefaults();
+            // La mini-roue de la carte illustre le mode : la grande roue ne doit pas apparaître derrière
+            wheel.SetVisible(false);
         }
+
+        if (ArcadeMusicPlayer.Instance != null)
+            ArcadeMusicPlayer.Instance.PlayMenu();
 
         // Préparation des métadonnées des modes pour le HUD
         string[] titles = new string[allModes.Length];
@@ -311,15 +325,15 @@ public class GameManager : MonoBehaviour
         // 2. Gestion après Game Over
         if (currentState == GameState.GameOver)
         {
-            if (!Anatidae.HighscoreManager.IsHighscoreInputScreenShown)
+            if (gameOverInputReady && !Anatidae.HighscoreManager.IsHighscoreInputScreenShown)
             {
                 // Start / Espace : Rejouer ce même mode
                 if (inputReader != null && (inputReader.IsStartButtonPressed() || inputReader.IsActionButtonPressed()))
                 {
                     ReplayFromGameOver();
                 }
-                // Échap ou direction : Retourner au menu des modes
-                else if (inputReader != null && (inputReader.IsBackButtonPressed() || inputReader.ReadMenuVertical() != 0))
+                // Bouton 2 / Échap : Retourner au menu des modes
+                else if (inputReader != null && inputReader.IsBackButtonPressed())
                 {
                     ReturnToModeMenuFromGameOver();
                 }
@@ -338,7 +352,7 @@ public class GameManager : MonoBehaviour
 
     public void ReplayFromGameOver()
     {
-        if (currentState != GameState.GameOver) return;
+        if (currentState != GameState.GameOver || !gameOverInputReady) return;
         Anatidae.HighscoreManager.HideHighscores();
         if (ArcadeHUD.Instance != null) ArcadeHUD.Instance.HideGameOver();
         StartCoroutine(StartNewGameRoutine());
@@ -346,7 +360,7 @@ public class GameManager : MonoBehaviour
 
     public void ReturnToModeMenuFromGameOver()
     {
-        if (currentState != GameState.GameOver) return;
+        if (currentState != GameState.GameOver || !gameOverInputReady) return;
         Anatidae.HighscoreManager.HideHighscores();
         if (ArcadeHUD.Instance != null) ArcadeHUD.Instance.HideGameOver();
         ShowModeSelectScreen();
@@ -354,7 +368,7 @@ public class GameManager : MonoBehaviour
 
     private void HandleModeSelectInput()
     {
-        if (inputReader == null) return;
+        if (inputReader == null || Anatidae.HighscoreManager.IsHighscoreInputScreenShown) return;
 
         int vert = inputReader.ReadMenuVertical();
         if (vert != 0)
@@ -437,8 +451,12 @@ public class GameManager : MonoBehaviour
 
         if (wheel != null)
         {
+            wheel.SetVisible(true);
             wheel.ResetWheelToDefaults();
         }
+
+        if (ArcadeMusicPlayer.Instance != null)
+            ArcadeMusicPlayer.Instance.PlayGame(activeMode, 1);
 
         if (arcadeLink != null)
             arcadeLink.SendGameStart(activeMode);
@@ -490,6 +508,13 @@ public class GameManager : MonoBehaviour
         if (WheelChassis.Instance != null)
             WheelChassis.Instance.SetPhaseObserve();
 
+        // La musique suit les manches et s'efface pour laisser entendre la séquence
+        if (ArcadeMusicPlayer.Instance != null)
+        {
+            ArcadeMusicPlayer.Instance.PlayGame(activeMode, round);
+            ArcadeMusicPlayer.Instance.SetDucked(true);
+        }
+
         // Ajout d'une nouvelle couleur à la séquence (0 à 3)
         sequence.Add(Random.Range(0, 4));
 
@@ -537,6 +562,9 @@ public class GameManager : MonoBehaviour
         playerStep = 0;
         lastStepTime = Time.time;
 
+        if (ArcadeMusicPlayer.Instance != null)
+            ArcadeMusicPlayer.Instance.SetDucked(false);
+
         // Duo : chaque joueur repart de zéro combo (en solo le combo persiste entre manches)
         if (IsDuo) comboCount = 1;
 
@@ -582,6 +610,8 @@ public class GameManager : MonoBehaviour
             blackoutPending = false;
             if (JuiceController.Instance != null)
                 JuiceController.Instance.Blackout(1.1f);
+            if (ArcadeAudioSynthesizer.Instance != null)
+                ArcadeAudioSynthesizer.Instance.PlayBlackout();
         }
     }
 
@@ -704,7 +734,7 @@ public class GameManager : MonoBehaviour
         }
 
         if (ArcadeAudioSynthesizer.Instance != null)
-            ArcadeAudioSynthesizer.Instance.PlayTwistSound(true);
+            ArcadeAudioSynthesizer.Instance.PlaySabotageAlarm();
 
         yield return new WaitForSeconds(0.5f);
 
@@ -720,6 +750,8 @@ public class GameManager : MonoBehaviour
 
             case "speed":
                 sabotageTimerFactor = turboSabotageTimerFactor;
+                if (ArcadeAudioSynthesizer.Instance != null)
+                    ArcadeAudioSynthesizer.Instance.PlayTurboSabotage();
                 if (ArcadeHUD.Instance != null)
                     ArcadeHUD.Instance.ShowStatus("TURBO : CHRONO RÉDUIT !", new Color(1f, 0.75f, 0.1f));
                 yield return new WaitForSeconds(0.35f);
@@ -855,6 +887,7 @@ public class GameManager : MonoBehaviour
     {
         if (currentState == GameState.GameOver) return;
         currentState = GameState.GameOver;
+        gameOverInputReady = false;
         StartCoroutine(GameOverRoutine(reason));
     }
 
@@ -871,7 +904,7 @@ public class GameManager : MonoBehaviour
         }
 
         if (ArcadeAudioSynthesizer.Instance != null)
-            ArcadeAudioSynthesizer.Instance.PlayMenuSelect();
+            ArcadeAudioSynthesizer.Instance.PlayDuoSwitch();
 
         if (JuiceController.Instance != null)
             JuiceController.Instance.PunchWheelScale(wheel != null ? wheel.transform : null, 1.08f, 0.15f);
@@ -963,6 +996,9 @@ public class GameManager : MonoBehaviour
         if (ArcadeAudioSynthesizer.Instance != null)
             ArcadeAudioSynthesizer.Instance.PlayErrorBuzzer();
 
+        if (ArcadeMusicPlayer.Instance != null)
+            ArcadeMusicPlayer.Instance.Stop();
+
         if (ArcadeHUD.Instance != null)
         {
             string message = IsDuo ? $"J{currentPlayer} : {failReason}" : failReason;
@@ -979,9 +1015,6 @@ public class GameManager : MonoBehaviour
 
         yield return new WaitForSeconds(0.4f);
 
-        if (ArcadeAudioSynthesizer.Instance != null)
-            ArcadeAudioSynthesizer.Instance.PlayGameOver();
-
         // 1. Sauvegarde du Highscore local dédié à CE mode
         string prefKey = $"HighScore_{activeMode}";
         int previousBest = PlayerPrefs.GetInt(prefKey, 0);
@@ -990,6 +1023,12 @@ public class GameManager : MonoBehaviour
         {
             PlayerPrefs.SetInt(prefKey, score);
             PlayerPrefs.Save();
+        }
+
+        if (ArcadeAudioSynthesizer.Instance != null)
+        {
+            if (isNewRecord) ArcadeAudioSynthesizer.Instance.PlayNewRecord();
+            else ArcadeAudioSynthesizer.Instance.PlayGameOver();
         }
 
         if (ArcadeHUD.Instance != null)
@@ -1018,7 +1057,11 @@ public class GameManager : MonoBehaviour
         }
 
         // 3. Envoi du score au site compagnon, une fois le nom saisi
-        StartCoroutine(SendScoreAfterNameEntry(score, activeMode));
+        yield return SendScoreAfterNameEntry(score, activeMode);
+
+        // 4. Courte pause : l'appui qui valide le nom ne doit pas relancer une partie
+        yield return new WaitForSeconds(0.5f);
+        gameOverInputReady = true;
     }
 
     /// <summary>

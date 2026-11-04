@@ -467,6 +467,18 @@ public class WheelController : MonoBehaviour
     }
 
     /// <summary>
+    /// Affiche ou masque la roue néon et le texte du moyeu, sans toucher à son état
+    /// </summary>
+    public void SetVisible(bool visible)
+    {
+        foreach (NeonArcMesh arc in GetComponentsInChildren<NeonArcMesh>(true))
+            arc.GetComponent<MeshRenderer>().enabled = visible;
+
+        foreach (Canvas canvas in GetComponentsInChildren<Canvas>(true))
+            canvas.enabled = visible;
+    }
+
+    /// <summary>
     /// Fait clignoter tous les quartiers (ex: célébration de manche ou game over)
     /// </summary>
     public IEnumerator FlashAllSlotsRoutine(Color flashColor, int flashCount, float interval)

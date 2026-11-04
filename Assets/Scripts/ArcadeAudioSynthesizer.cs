@@ -33,6 +33,20 @@ public class ArcadeAudioSynthesizer : MonoBehaviour
     private AudioClip gameOverClip;
     private AudioClip countdownBeepClip;
     private AudioClip countdownGoClip;
+    private AudioClip whooshClip;
+    private AudioClip sabotageAlarmClip;
+    private AudioClip blackoutClip;
+    private AudioClip turboSabotageClip;
+    private AudioClip duoSwitchClip;
+    private AudioClip newRecordClip;
+    private AudioClip letterMoveClip;
+    private AudioClip letterConfirmClip;
+    private AudioClip nameSubmitClip;
+
+    // Le son suit le pitch de sa source en direct : chaque son à hauteur variable a besoin de sa propre source
+    private const int PitchedSourceCount = 4;
+    private readonly AudioSource[] pitchedSources = new AudioSource[PitchedSourceCount];
+    private int nextPitchedSource;
 
     // Fréquences classiques d'arcade (Harmonie Simon / A Major: E4, A4, C#5, E5)
     private readonly float[] slotFrequencies = { 329.63f, 440.00f, 554.37f, 659.25f };
@@ -64,6 +78,11 @@ public class ArcadeAudioSynthesizer : MonoBehaviour
         {
             voiceSource = gameObject.AddComponent<AudioSource>();
             voiceSource.playOnAwake = false;
+        }
+        for (int i = 0; i < PitchedSourceCount; i++)
+        {
+            pitchedSources[i] = gameObject.AddComponent<AudioSource>();
+            pitchedSources[i].playOnAwake = false;
         }
 
         GenerateProceduralClips();
@@ -101,6 +120,36 @@ public class ArcadeAudioSynthesizer : MonoBehaviour
         // 9. Countdown
         countdownBeepClip = CreateArcadeToneClip("CountdownBeep", 600f, 0.12f, WaveType.Sine);
         countdownGoClip = CreateArpeggioClip("CountdownGo", new[] { 523.25f, 1046.50f }, 0.15f);
+
+        // 10. Souffle des twists (s'ajoute aux sweeps)
+        whooshClip = CreateWhooshClip("Whoosh", 0.4f);
+
+        // 11. Sabotages : sirène, montée turbo, coupure de courant
+        sabotageAlarmClip = CreateSirenClip("SabotageAlarm", 660f, 880f, 0.7f);
+        turboSabotageClip = CreateFrequencySweepClip("TurboSabotage", 200f, 1400f, 0.4f);
+        blackoutClip = CreateFrequencySweepClip("Blackout", 420f, 40f, 0.65f);
+
+        // 12. Passage de relais en Duo et nouveau record
+        duoSwitchClip = CreateArpeggioClip("DuoSwitch", new[] { 659.25f, 880f }, 0.1f);
+        newRecordClip = CreateArpeggioClip("NewRecord", new[] { 523.25f, 659.25f, 783.99f, 1046.50f, 783.99f, 1046.50f, 1318.51f }, 0.12f);
+
+        // 13. Saisie du nom
+        letterMoveClip = CreateTickClip("LetterMove", 900f, 0.03f);
+        letterConfirmClip = CreateArcadeToneClip("LetterConfirm", 880f, 0.1f, WaveType.RetroSquare);
+        nameSubmitClip = CreateArpeggioClip("NameSubmit", new[] { 659.25f, 880f, 1108.73f, 1318.51f }, 0.08f);
+    }
+
+    /// <summary>
+    /// Joue un son à une hauteur donnée sur une source libre, sans toucher aux autres sons en cours
+    /// </summary>
+    private void PlayPitched(AudioClip clip, float pitch, float volume)
+    {
+        AudioSource source = pitchedSources[nextPitchedSource];
+        nextPitchedSource = (nextPitchedSource + 1) % PitchedSourceCount;
+        source.clip = clip;
+        source.pitch = pitch;
+        source.volume = volume;
+        source.Play();
     }
 
     #region Play Methods
@@ -132,14 +181,13 @@ public class ArcadeAudioSynthesizer : MonoBehaviour
 
         AudioClip clip = isSwap ? twistSwapClip : twistRotateClip;
         if (clip != null) sfxSource.PlayOneShot(clip, 0.8f);
+        if (whooshClip != null) PlayPitched(whooshClip, isSwap ? 1.3f : 0.9f, 0.55f);
     }
 
     public void PlayTick(float pitch = 1.0f)
     {
         if (tickClip == null) return;
-        sfxSource.pitch = Mathf.Clamp(pitch, 0.8f, 2.0f);
-        sfxSource.PlayOneShot(tickClip, 0.6f);
-        sfxSource.pitch = 1.0f;
+        PlayPitched(tickClip, Mathf.Clamp(pitch, 0.8f, 2.0f), 0.6f);
     }
 
     public void PlayRoundClear(int combo = 1)
@@ -151,21 +199,13 @@ public class ArcadeAudioSynthesizer : MonoBehaviour
         }
 
         if (roundClearClip != null)
-        {
-            sfxSource.pitch = 1.0f + Mathf.Min(0.4f, combo * 0.05f);
-            sfxSource.PlayOneShot(roundClearClip, 0.9f);
-            sfxSource.pitch = 1.0f;
-        }
+            PlayPitched(roundClearClip, 1.0f + Mathf.Min(0.4f, combo * 0.05f), 0.9f);
     }
 
     public void PlayComboBonus(int comboCount)
     {
         if (comboClip != null)
-        {
-            voiceSource.pitch = 1.0f + Mathf.Clamp((comboCount - 1) * 0.1f, 0f, 0.6f);
-            voiceSource.PlayOneShot(comboClip, 0.75f);
-            voiceSource.pitch = 1.0f;
-        }
+            PlayPitched(comboClip, 1.0f + Mathf.Clamp((comboCount - 1) * 0.1f, 0f, 0.6f), 0.75f);
     }
 
     public void PlayErrorBuzzer()
@@ -200,22 +240,52 @@ public class ArcadeAudioSynthesizer : MonoBehaviour
 
     public void PlayMenuNavigate()
     {
-        if (tickClip != null)
-        {
-            sfxSource.pitch = 1.6f;
-            sfxSource.PlayOneShot(tickClip, 0.4f);
-            sfxSource.pitch = 1.0f;
-        }
+        if (tickClip != null) PlayPitched(tickClip, 1.6f, 0.4f);
     }
 
     public void PlayMenuSelect()
     {
-        if (countdownGoClip != null)
-        {
-            sfxSource.pitch = 1.2f;
-            sfxSource.PlayOneShot(countdownGoClip, 0.7f);
-            sfxSource.pitch = 1.0f;
-        }
+        if (countdownGoClip != null) PlayPitched(countdownGoClip, 1.2f, 0.7f);
+    }
+
+    public void PlaySabotageAlarm()
+    {
+        if (sabotageAlarmClip != null) sfxSource.PlayOneShot(sabotageAlarmClip, 0.75f);
+    }
+
+    public void PlayTurboSabotage()
+    {
+        if (turboSabotageClip != null) sfxSource.PlayOneShot(turboSabotageClip, 0.8f);
+    }
+
+    public void PlayBlackout()
+    {
+        if (blackoutClip != null) sfxSource.PlayOneShot(blackoutClip, 0.9f);
+    }
+
+    public void PlayDuoSwitch()
+    {
+        if (duoSwitchClip != null) sfxSource.PlayOneShot(duoSwitchClip, 0.75f);
+    }
+
+    public void PlayNewRecord()
+    {
+        if (newRecordClip != null) sfxSource.PlayOneShot(newRecordClip, 0.9f);
+    }
+
+    public void PlayLetterMove()
+    {
+        if (letterMoveClip != null) sfxSource.PlayOneShot(letterMoveClip, 0.45f);
+    }
+
+    public void PlayLetterConfirm()
+    {
+        if (letterConfirmClip != null) sfxSource.PlayOneShot(letterConfirmClip, 0.6f);
+    }
+
+    public void PlayNameSubmit()
+    {
+        if (nameSubmitClip != null) sfxSource.PlayOneShot(nameSubmitClip, 0.8f);
     }
 
     #endregion
@@ -337,6 +407,54 @@ public class ArcadeAudioSynthesizer : MonoBehaviour
         }
 
         AudioClip clip = AudioClip.Create(name, totalSamples, 1, SampleRate, false);
+        clip.SetData(samples, 0);
+        return clip;
+    }
+
+    private AudioClip CreateWhooshClip(string name, float duration)
+    {
+        int sampleCount = (int)(SampleRate * duration);
+        float[] samples = new float[sampleCount];
+        var random = new System.Random(7);
+        float filtered = 0f;
+
+        for (int i = 0; i < sampleCount; i++)
+        {
+            float progress = (float)i / sampleCount;
+
+            // Bruit filtré dont le filtre s'ouvre puis se referme avec l'enveloppe
+            float envelope = Mathf.Sin(progress * Mathf.PI);
+            float noise = (float)random.NextDouble() * 2f - 1f;
+            filtered += (noise - filtered) * (0.03f + 0.25f * envelope);
+            samples[i] = filtered * envelope * 1.6f;
+        }
+
+        AudioClip clip = AudioClip.Create(name, sampleCount, 1, SampleRate, false);
+        clip.SetData(samples, 0);
+        return clip;
+    }
+
+    private AudioClip CreateSirenClip(string name, float lowFreq, float highFreq, float duration)
+    {
+        int sampleCount = (int)(SampleRate * duration);
+        float[] samples = new float[sampleCount];
+        float phase = 0f;
+
+        for (int i = 0; i < sampleCount; i++)
+        {
+            float t = (float)i / SampleRate;
+            float progress = (float)i / sampleCount;
+
+            // Alterne entre les deux notes 6 fois par seconde
+            float freq = Mathf.Sin(2f * Mathf.PI * 6f * t) > 0f ? highFreq : lowFreq;
+            phase += 2f * Mathf.PI * freq / SampleRate;
+
+            float envelope = Mathf.Min(1f, progress * 40f) * Mathf.Min(1f, (1f - progress) * 8f);
+            float sample = (Mathf.Sin(phase) > 0f ? 0.55f : -0.55f) + 0.25f * Mathf.Sin(phase * 2f);
+            samples[i] = sample * envelope * 0.7f;
+        }
+
+        AudioClip clip = AudioClip.Create(name, sampleCount, 1, SampleRate, false);
         clip.SetData(samples, 0);
         return clip;
     }

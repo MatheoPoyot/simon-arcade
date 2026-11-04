@@ -21,6 +21,7 @@ namespace Anatidae {
         private int carousselLetterIndex = 0;
         private int nameLetterIndex = 0;
         private bool blockInput = false;
+        private bool submitted = false;
         private int highscore = 0;
 
         void Start()
@@ -37,6 +38,7 @@ namespace Anatidae {
             nameLetterIndex = 0;
             carousselLetterIndex = 0;
             blockInput = false;
+            submitted = false;
             inputName.text = new string(playerName);
             this.highscore = highscore;
             scoreText.text = highscore.ToString();
@@ -62,6 +64,9 @@ namespace Anatidae {
         {
             letterCaroussel.anchoredPosition = Vector2.Lerp(letterCaroussel.anchoredPosition, new Vector2(-carousselLetterIndex * 140, 0), Time.deltaTime * 10);
 
+            // Score envoyé, l'écran se ferme : un nouvel appui ne doit pas le renvoyer
+            if (submitted) return;
+
             float horizontal = Input.GetAxisRaw("P1_Horizontal");
             neutralInput = horizontal > -.9f && horizontal < .9f;
 
@@ -82,6 +87,7 @@ namespace Anatidae {
                 if (carousselLetterIndex == alphabet.Length - 1) letterCaroussel.anchoredPosition = new Vector2(alphabet.Length * -140, 0); // Wrap
                 inputLeft = false;
                 lastKeyInputTime = Time.time;
+                if (ArcadeAudioSynthesizer.Instance != null) ArcadeAudioSynthesizer.Instance.PlayLetterMove();
             }
             else if (inputRight)
             {
@@ -90,13 +96,16 @@ namespace Anatidae {
                 if (carousselLetterIndex == 0) letterCaroussel.anchoredPosition = new Vector2(140, 0); // Wrap
                 inputRight = false;
                 lastKeyInputTime = Time.time;
-
+                if (ArcadeAudioSynthesizer.Instance != null) ArcadeAudioSynthesizer.Instance.PlayLetterMove();
             }
             else if (Input.GetButtonDown("P1_B1") || Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
             {
                 if (carousselLetterIndex == alphabet.Length - 2) { // Submit
+                    submitted = true;
+                    if (ArcadeAudioSynthesizer.Instance != null) ArcadeAudioSynthesizer.Instance.PlayNameSubmit();
                     HighscoreManager.PlayerName = Regex.Replace(new string(playerName), @"\0", "_");
                     StartCoroutine(SetHighscore(HighscoreManager.PlayerName, highscore));
+                    return;
                 }
 
                 if (carousselLetterIndex == alphabet.Length - 1) { // Backspace
@@ -113,6 +122,7 @@ namespace Anatidae {
                 {
                     playerName[nameLetterIndex] = alphabet[carousselLetterIndex];
                     nameLetterIndex += 1;
+                    if (ArcadeAudioSynthesizer.Instance != null) ArcadeAudioSynthesizer.Instance.PlayLetterConfirm();
                     if (nameLetterIndex == playerName.Length) {
                         blockInput = true;
                         carousselLetterIndex = alphabet.Length - 2; // Put to end char
