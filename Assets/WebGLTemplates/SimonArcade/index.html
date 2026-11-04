@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, user-scalable=no">
+    <title>{{{ PRODUCT_NAME }}}</title>
+    <style>
+      html, body { height: 100%; margin: 0; background: #000; overflow: hidden; }
+      body { display: flex; align-items: center; justify-content: center; font-family: Arial, sans-serif; color: #fff; }
+      /* Rendu toujours en 1920 x 1080, mis à l'échelle de la fenêtre sans déformation */
+      #unity-canvas { width: min(100vw, 177.78vh); height: min(100vh, 56.25vw); display: block; outline: none; background: #000; }
+      #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box; text-align: center; background: #000; }
+      #loading h1 { margin: 0 0 28px; font-size: 44px; letter-spacing: 12px; color: #00e6ff; text-shadow: 0 0 18px #00e6ff; }
+      #track { width: min(480px, 80vw); height: 8px; border: 1px solid #00e6ff; box-shadow: 0 0 10px #00e6ff; }
+      #fill { width: 0; height: 100%; background: #00e6ff; }
+      #message { max-width: 720px; margin-top: 22px; font-size: 20px; line-height: 1.5; color: #9fb4d8; }
+      #message.error { color: #ff5a7a; }
+    </style>
+  </head>
+  <body>
+    <canvas id="unity-canvas" width="1920" height="1080" tabindex="-1"></canvas>
+    <div id="loading">
+      <h1>SIMON ARCADE</h1>
+      <div id="track"><div id="fill"></div></div>
+      <div id="message">Chargement…</div>
+    </div>
+    <script src="Build/{{{ LOADER_FILENAME }}}"></script>
+    <script>
+      var canvas = document.getElementById("unity-canvas");
+      var loading = document.getElementById("loading");
+      var fill = document.getElementById("fill");
+      var message = document.getElementById("message");
+
+      function showError(text) {
+        message.textContent = text;
+        message.className = "error";
+      }
+
+      if (location.protocol === "file:") {
+        // Le navigateur interdit de charger le jeu depuis un fichier local
+        showError("Le jeu ne s'ouvre pas en double-cliquant sur index.html. Dans Unity, utilise Build And Run, ou dépose ce dossier sur la borne.");
+      } else {
+        createUnityInstance(canvas, {
+          arguments: [],
+          dataUrl: "Build/{{{ DATA_FILENAME }}}",
+          frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+#if USE_THREADS
+          workerUrl: "Build/{{{ WORKER_FILENAME }}}",
+#endif
+#if USE_WASM
+          codeUrl: "Build/{{{ CODE_FILENAME }}}",
+#endif
+#if SYMBOLS_FILENAME
+          symbolsUrl: "Build/{{{ SYMBOLS_FILENAME }}}",
+#endif
+          streamingAssetsUrl: "StreamingAssets",
+          companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+          productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+          productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+          matchWebGLToCanvasSize: false,
+          devicePixelRatio: 1,
+          showBanner: function (text, type) {
+            if (type === "error") showError(text);
+          }
+        }, function (progress) {
+          fill.style.width = Math.round(progress * 100) + "%";
+        }).then(function () {
+          loading.style.display = "none";
+          canvas.focus();
+        }).catch(function (error) {
+          showError("Le jeu n'a pas pu se charger : " + error);
+        });
+      }
+    </script>
+  </body>
+</html>
