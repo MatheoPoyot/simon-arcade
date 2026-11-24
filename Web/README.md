@@ -26,17 +26,25 @@ Le site est alors sur http://localhost:5000. Pour lancer en mode développement 
 
 | Méthode | Route | Rôle |
 | --- | --- | --- |
-| POST | `/api/scores` | `{player_tag, score, game_mode}` envoyé par `ScoreSender` à la fin d'une partie |
+| POST | `/api/scores` | `{player_tag, score, game_mode, key}` envoyé par `ScoreSender` à la fin d'une partie (10 par minute et par adresse) |
 | GET | `/api/scores?mode=ArcadeEvolution&limit=10` | Top d'un mode |
 | GET | `/api/records` | Meilleur score de chaque mode, affiché dans le menu du jeu et sur la page d'accueil |
 | GET | `/api/posts` | Articles du blog |
 
 ## WebSocket `/ws`
 
-- `?role=arcade` (la borne, `ArcadeLink.cs`) envoie `game:start`, `game:round`, `game:over`, `game:idle`, `sabotage:applied`, et reçoit `sabotage {kind, by}`.
+- `?role=arcade` (la borne, `ArcadeLink.cs`) envoie d'abord `hello {key}`, puis `game:start`, `game:round`, `game:over`, `game:idle`, `sabotage:applied`, et reçoit `sabotage {kind, by}`.
 - `?role=viewer` (page Live) envoie `sabotage:request {kind, nick}`, et reçoit `state`, `feed`, `score:new`, `sabotage:accepted`/`sabotage:rejected`.
 
-Sabotages disponibles : `rotate`, `swap`, `speed` (chrono réduit), `blackout`.
+Sabotages disponibles : `rotate`, `swap`, `speed` (chrono réduit), `blackout`, `coffee` (tache de café), `duck` (le canard passe devant la roue, en 3D).
+
+## Clé de la borne
+
+Si la variable d'environnement `ARCADE_KEY` est définie, seuls les scores et la borne qui présentent cette clé sont acceptés.
+Côté Unity, la même valeur va dans `Assets/Resources/SimonArcade/arcade-key.txt` (exclu de git), avant le build.
+Elle bloque les faux scores envoyés à la main ; elle ne protège pas contre quelqu'un qui possède les fichiers du jeu.
+
+Tests : `npm test` dans `Web/server`.
 
 ## Déploiement sur le VPS
 
@@ -45,7 +53,7 @@ Sabotages disponibles : `rotate`, `swap`, `speed` (chrono réduit), `blackout`.
    ```bash
    cd Web/server && npm install --omit=dev
    sudo npm install -g pm2
-   pm2 start index.js --name simon-arcade && pm2 save && pm2 startup
+   ARCADE_KEY=ta_cle pm2 start index.js --name simon-arcade && pm2 save && pm2 startup
    ```
 3. Configurer Apache en reverse proxy : `sudo a2enmod proxy proxy_http proxy_wstunnel`, puis créer un VirtualHost dans `/etc/apache2/sites-available/simon-arcade.conf`. La règle `/ws` doit être placée **avant** la règle `/` :
    ```apache

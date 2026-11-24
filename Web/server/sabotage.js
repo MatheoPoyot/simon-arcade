@@ -5,6 +5,8 @@ const SABOTAGES = {
   rotate:   { cost: 30, label: 'a fait TOURNER la roue' },
   swap:     { cost: 30, label: 'a PERMUTÉ deux couleurs' },
   speed:    { cost: 40, label: 'a lancé le TURBO' },
+  coffee:   { cost: 35, label: 'a renversé son CAFÉ' },
+  duck:     { cost: 45, label: 'a lâché le CANARD' },
   blackout: { cost: 50, label: 'a provoqué un BLACKOUT' }
 };
 

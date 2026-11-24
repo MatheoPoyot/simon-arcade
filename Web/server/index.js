@@ -11,12 +11,15 @@ const express = require('express');
 const { WebSocketServer } = require('ws');
 const { GAME_MODES, addScore, topScores, recentScores, modeRecords } = require('./db');
 const { SabotageArbiter, VIEWER_COOLDOWN_MS } = require('./sabotage');
+const { keyMatches, RateLimiter } = require('./auth');
 
 const PORT = process.env.PORT || 5000;
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const POSTS_DIR = path.join(__dirname, '..', 'content', 'posts');
 
 const app = express();
+// Derrière nginx : l'adresse du visiteur est dans X-Forwarded-For
+app.set('trust proxy', 'loopback');
 app.use(express.json({ limit: '10kb' }));
 
 // CORS ouvert : la borne (WebGL) et l'éditeur Unity appellent l'API depuis une autre origine
@@ -35,8 +38,12 @@ function cleanTag(tag) {
   return t || '???';
 }
 
+const scoreLimiter = new RateLimiter(10, 60_000);
+
 app.post('/api/scores', (req, res) => {
-  const { player_tag, score, game_mode } = req.body || {};
+  const { player_tag, score, game_mode, key } = req.body || {};
+  if (!scoreLimiter.allow(req.ip)) return res.status(429).json({ error: 'trop de scores envoyés' });
+  if (!keyMatches(key)) return res.status(403).json({ error: 'clé invalide' });
   const value = Number(score);
   if (!Number.isInteger(value) || value <= 0 || value > 10_000_000) {
     return res.status(400).json({ error: 'score invalide' });
@@ -179,11 +186,20 @@ wss.on('connection', (ws, req) => {
   ws.on('pong', () => { ws.isAlive = true; });
 
   if (role === 'arcade') {
-    if (arcade) arcade.terminate();
-    arcade = ws;
-    console.log('[ws] borne connectée');
-    ws.on('message', data => { const msg = parse(data); if (msg) handleArcadeMessage(msg); });
+    // La borne n'est acceptée qu'après un premier message portant la bonne clé
+    const helloTimeout = setTimeout(() => { if (arcade !== ws) ws.terminate(); }, 5000);
+    ws.on('message', data => {
+      const msg = parse(data);
+      if (!msg) return;
+      if (arcade === ws) return handleArcadeMessage(msg);
+      if (msg.type !== 'hello' || !keyMatches(msg.key)) return ws.close(4003, 'clé invalide');
+      if (arcade) arcade.terminate();
+      arcade = ws;
+      console.log('[ws] borne connectée');
+      broadcastViewers(stateMessage());
+    });
     ws.on('close', () => {
+      clearTimeout(helloTimeout);
       if (arcade === ws) {
         arcade = null;
         game.live = false;
@@ -220,4 +236,5 @@ setInterval(() => {
 
 server.listen(PORT, () => {
   console.log(`Simon Arcade — serveur compagnon sur http://localhost:${PORT}`);
+  if (!process.env.ARCADE_KEY) console.warn('ARCADE_KEY absente : les scores sont acceptés sans clé (à définir en production).');
 });
