@@ -42,6 +42,9 @@ namespace Anatidae {
         {
             if (Instance == null){
                 Instance = this;
+                // Sans rechargement de domaine, l'état survit à l'arrêt du mode Play pendant une saisie
+                IsHighscoreInputScreenShown = false;
+                PlayerName = null;
             }
             else{
                 Destroy(gameObject);
