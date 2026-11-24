@@ -5,6 +5,7 @@ blender -b -P Blender/build_simon3d.py -- [--render DOSSIER] [--only A_menu,zoom
 1 unité Blender = 1 unité Unity. Dessus de table en Z = 0, roue centrée à l'origine,
 X vers la droite, Y vers le fond de la table.
 """
+import json
 import math
 import os
 import random
@@ -759,6 +760,19 @@ def export(folder, objects):
         o.location, o.rotation_euler = loc, rot
 
 
+def export_layout(folder, objects):
+    """Place des objets et matériaux, lus par Simon3DSceneBuilder dans Unity"""
+    materials = []
+    for m in {slot.material.name: slot.material for o in objects for slot in o.material_slots}.values():
+        p = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+        materials.append({"name": m.name, "color": list(p.inputs["Base Color"].default_value)[:3],
+                          "roughness": p.inputs["Roughness"].default_value, "metallic": p.inputs["Metallic"].default_value,
+                          "emission": p.inputs["Emission Strength"].default_value})
+    places = [{"name": o.name, "position": list(o.location), "angle": math.degrees(o.rotation_euler.z)} for o in objects]
+    with open(os.path.join(folder, "layout.json"), "w", encoding="utf-8") as f:
+        json.dump({"objects": places, "materials": materials}, f, indent=1)
+
+
 def main():
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete()
@@ -777,6 +791,7 @@ def main():
 
     if option("--export"):
         export(option("--export"), objects)
+        export_layout(option("--export"), objects)
     if option("--render"):
         bpy.context.view_layer.update()
         render(option("--render"), objects)

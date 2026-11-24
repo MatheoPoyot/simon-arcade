@@ -17,6 +17,9 @@ public class JuiceController : MonoBehaviour
     [SerializeField] private Camera targetCamera;
     [SerializeField] private Transform wheelTransform;
 
+    /// <summary>Profondeur des étincelles et de l'onde de choc (au-dessus de la roue en 3D)</summary>
+    public float EffectDepth { get; set; }
+
     private Vector3 originalCameraPosition;
     private Coroutine shakeCoroutine;
     private Canvas flashCanvas;
@@ -87,7 +90,7 @@ public class JuiceController : MonoBehaviour
         for (int i = 0; i < count; i++)
         {
             Vector2 dir = Random.insideUnitCircle.normalized;
-            emit.position = new Vector3(position.x, position.y, 0f) + (Vector3)(dir * 0.15f);
+            emit.position = new Vector3(position.x, position.y, EffectDepth) + (Vector3)(dir * 0.15f);
             emit.velocity = dir * speed * Random.Range(0.4f, 1.2f);
             emit.startLifetime = Random.Range(0.25f, 0.55f);
             emit.startSize = Random.Range(0.08f, 0.2f);
@@ -112,7 +115,7 @@ public class JuiceController : MonoBehaviour
         Vector3 center = Vector3.zero;
         if (GameManager.Instance != null && GameManager.Instance.wheel != null)
             center = GameManager.Instance.wheel.transform.position;
-        t.position = new Vector3(center.x, center.y, 0f);
+        t.position = new Vector3(center.x, center.y, EffectDepth);
 
         shockwaveRing.SetVisual(color, 1f, 2.2f);
         for (float elapsed = 0f; elapsed < duration; elapsed += Time.unscaledDeltaTime)

@@ -246,7 +246,8 @@ public class GameManager : MonoBehaviour
             postGo.AddComponent<NeonPostFX>();
         }
 
-        if (FindFirstObjectByType<NeonBackground>() == null)
+        // En 3D, la table remplace le fond animé
+        if (FindFirstObjectByType<CameraDirector>() == null && FindFirstObjectByType<NeonBackground>() == null)
         {
             GameObject bgGo = new GameObject("NeonBackground");
             bgGo.AddComponent<NeonBackground>();
@@ -297,8 +298,12 @@ public class GameManager : MonoBehaviour
         {
             wheel.ResetWheelToDefaults();
             // La mini-roue de la carte illustre le mode : la grande roue ne doit pas apparaître derrière
-            wheel.SetVisible(false);
+            // (en 3D elle fait partie du décor)
+            if (CameraDirector.Instance == null) wheel.SetVisible(false);
         }
+
+        if (CameraDirector.Instance != null)
+            CameraDirector.Instance.ToMenu();
 
         if (ArcadeMusicPlayer.Instance != null)
             ArcadeMusicPlayer.Instance.PlayMenu();
@@ -498,6 +503,10 @@ public class GameManager : MonoBehaviour
 
         if (arcadeLink != null)
             arcadeLink.SendGameStart(activeMode);
+
+        // 3D : la caméra passe au-dessus de la roue avant le décompte
+        if (CameraDirector.Instance != null)
+            yield return CameraDirector.Instance.ToGame();
 
         // Décompte arcade : 3... 2... 1... GO !
         string[] counts = { "3", "2", "1", "GO !" };

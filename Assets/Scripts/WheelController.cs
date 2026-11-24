@@ -34,6 +34,15 @@ public class WheelController : MonoBehaviour
     [Tooltip("Intensité HDR des arcs allumés")]
     public float litIntensity = 2.2f;
 
+    [Header("Version 3D (optionnel)")]
+    [Tooltip("Boutons en volume, dans l'ordre des slots : leur émission suit l'allumage")]
+    public Renderer[] padRenderers;
+    public float padIdleEmission = 0.12f;
+    public float padLitEmission = 2.4f;
+
+    private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
+    private MaterialPropertyBlock padBlock;
+
     private Vector3[] defaultSlotPositions;
     private Vector3[] defaultSlotScales;
     private Quaternion[] defaultSlotRotations;
@@ -194,6 +203,13 @@ public class WheelController : MonoBehaviour
     /// </summary>
     private void ApplySlotVisual(int index, Color color, float lit)
     {
+        if (padRenderers != null && index < padRenderers.Length && padRenderers[index] != null)
+        {
+            if (padBlock == null) padBlock = new MaterialPropertyBlock();
+            padBlock.SetColor(EmissionId, color * Mathf.Lerp(padIdleEmission, padLitEmission, lit));
+            padRenderers[index].SetPropertyBlock(padBlock);
+        }
+
         if (IsNeon)
         {
             if (arcs[index] != null)
