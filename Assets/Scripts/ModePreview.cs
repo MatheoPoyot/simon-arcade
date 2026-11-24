@@ -95,6 +95,13 @@ public class ModePreview : MonoBehaviour
             }
         }
 
+        WheelController wheel = FindFirstObjectByType<WheelController>(FindObjectsInactive.Include);
+        if (Application.isPlaying && (wheel == null || wheel.showSymbols))
+        {
+            for (int i = 0; i < slots.Length; i++)
+                PadSymbols.Attach(slots[i], i, sortingOrder + 1, 0f);
+        }
+
         if (FindArc(spinner, "OuterRing") == null)
         {
             NeonArcMesh outer = NeonArcMesh.Create("OuterRing", spinner, outerRingRadius - 0.03f, outerRingRadius + 0.03f, 90f, 360f, sortingOrder, default, 0.18f);

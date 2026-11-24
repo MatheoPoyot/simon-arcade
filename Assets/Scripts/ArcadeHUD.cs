@@ -62,6 +62,7 @@ public class ArcadeHUD : MonoBehaviour
     // Aides affichées : uniquement les commandes de la borne (le clavier reste actif pour les tests)
     private const string HelpSolo = "JOYSTICK : JOUER   •   MAINTENIR LE BOUTON BLANC : QUITTER";
     private const string HelpDuo = "J1 ET J2 : CHACUN SON JOYSTICK, À TOUR DE RÔLE   •   BOUTON BLANC : QUITTER";
+    private const string HelpTutorial = "START OU BOUTON 1 : PASSER LA DÉMONSTRATION";
     private const string HelpNav = "JOYSTICK : CHANGER DE MODE";
     private const string HelpStart = "START OU BOUTON 1 : JOUER";
     private const string HelpReplay = "START / BOUTON 1 : REJOUER   •   BOUTON 2 : MENU DES MODES";
@@ -298,6 +299,7 @@ public class ArcadeHUD : MonoBehaviour
     {
         if (scoreText != null)
         {
+            scoreText.enableAutoSizing = true;
             scoreText.text = $"SCORE : {scoreVal:D6}";
         }
     }
@@ -315,6 +317,10 @@ public class ArcadeHUD : MonoBehaviour
 
         if (scoreText != null)
         {
+            // Deux scores sur une seule ligne : taille fixe, plus petite qu'en solo
+            scoreText.enableAutoSizing = false;
+            scoreText.textWrappingMode = TextWrappingModes.NoWrap;
+            scoreText.fontSize = 24f;
             string p1 = $"J1 : {p1Score:D6}";
             string p2 = $"J2 : {p2Score:D6}";
             scoreText.text = activePlayer == 1
@@ -500,7 +506,7 @@ public class ArcadeHUD : MonoBehaviour
 
         if (gameOverSubtitleText != null)
         {
-            gameOverSubtitleText.text = $"MODE : {modeTitle.ToUpper()}   •   MANCHE ATTEINTE : ROUND {roundReached:D2}";
+            gameOverSubtitleText.text = $"« {GameModeInfo.GetRank(roundReached)} »   •   ROUND {roundReached:D2}   •   {modeTitle.ToUpper()}";
         }
 
         if (gameOverFinalScoreText != null)
@@ -758,6 +764,12 @@ public class ArcadeHUD : MonoBehaviour
     {
         if (controlsHelpText != null && useNeonTheme)
             controlsHelpText.text = duo ? HelpDuo : HelpSolo;
+    }
+
+    public void SetTutorialHelp()
+    {
+        if (controlsHelpText != null && useNeonTheme)
+            controlsHelpText.text = HelpTutorial;
     }
 
     #endregion

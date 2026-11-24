@@ -235,6 +235,19 @@ def plate(m, points, z0, z1, bevel=.02):
     return from_bmesh(m, bm, bevel=bevel)
 
 
+MOVING = []
+
+
+def moving_part(name, parent, pivot, parts, tilt=0.0):
+    """Pièce animée dans Unity : objet à part, dont l'origine est son pivot dans l'objet parent"""
+    for p in parts:
+        p.location = Vector(p.location) - Vector(pivot)
+    o = group(name, pivot, parts)
+    o["parent"] = parent
+    o.rotation_euler.x = math.radians(tilt)
+    MOVING.append(o)
+
+
 def move(o, loc, angle=0.0):
     o.location = Vector(o.location) + Vector(loc)
     o.rotation_euler.z += math.radians(angle)
@@ -266,10 +279,10 @@ FLAT_Y = (math.pi / 2, 0, 0)
 
 def build_table():
     rng = random.Random(4)
-    parts = [box(WOOD, (0, 0, -.35), (24, 15.2, .6), bevel=.12)]
+    parts = [box(WOOD, (0, .7, -.35), (24, 16.6, .6), bevel=.12)]
     for i in range(5):
-        y = -6.08 + i * 3.04
-        parts.append(box(WOOD2 if i % 2 else WOOD, (0, y, -.03), (23.8, 2.98, .06), bevel=.02))
+        y = -5.94 + i * 3.32
+        parts.append(box(WOOD2 if i % 2 else WOOD, (0, y, -.03), (23.8, 3.26, .06), bevel=.02))
         # Veines du bois : lignes sombres légèrement ondulées, à fleur du plateau
         for _ in range(9):
             x0, length, yy = rng.uniform(-11.5, 6), rng.uniform(3, 8), y + rng.uniform(-1.3, 1.3)
@@ -277,7 +290,7 @@ def build_table():
             pts = [(x0 + (x1 - x0) * k / 4, yy + rng.uniform(-.07, .07), -.004) for k in range(5)]
             parts.append(curve(WOOD3, pts, rng.uniform(.008, .02), seg=3))
     for x in (-10.8, 10.8):
-        for y in (-6.6, 6.6):
+        for y in (-6.6, 8.0):
             parts.append(box(WOOD, (x, y, -4.6), (.8, .8, 8), bevel=.08))
     return group("Table", (0, 0, 0), parts)
 
@@ -329,28 +342,30 @@ def build_pads():
 def build_duck():
     body = blob(YELLOW, [
         ball(YELLOW, (-.05, 0, .72), (1.25, .95, .72)), ball(YELLOW, (.45, 0, .85), (.75, .8, .7)),
-        ball(YELLOW, (.62, 0, 1.3), (.46, .46, .5)), ball(YELLOW, (.75, 0, 1.95), (.68, .66, .66)),
-        ball(YELLOW, (1.0, .25, 1.76), (.36, .32, .3)), ball(YELLOW, (1.0, -.25, 1.76), (.36, .32, .3)),
+        ball(YELLOW, (.62, 0, 1.3), (.46, .46, .5)),
         ball(YELLOW, (-1.0, 0, 1.0), (.5, .5, .4), (0, math.radians(35), 0)),
         cyl(YELLOW, (-1.38, 0, 1.28), .3, .75, (0, math.radians(-42), 0), r2=.1, bevel=0, n=20)], .05, 9)
     for v in body.data.vertices:  # fond plat pour que le canard repose sur la table
         v.co.z = max(v.co.z, .02)
     parts = [body]
+    head = [blob(YELLOW, [ball(YELLOW, (.75, 0, 1.95), (.68, .66, .66)), ball(YELLOW, (.66, 0, 1.5), (.43, .43, .4)),
+                          ball(YELLOW, (1.0, .25, 1.76), (.36, .32, .3)), ball(YELLOW, (1.0, -.25, 1.76), (.36, .32, .3))], .05, 9)]
     for s in (1, -1):
         # Aile en trois plumes
         for k, (x, z, w) in enumerate(((-.05, .98, .68), (-.22, .84, .6), (-.36, .7, .5))):
             parts.append(ball(YELLOW, (x, (.84 - .02 * k) * s, z), (w, .17, .2), (0, math.radians(16), math.radians(6 * s))))
-        parts += [ball(WHITE, (1.2, .34 * s, 2.14), (.15, .15, .19), (0, 0, math.radians(20 * s))),
+        head += [ball(WHITE, (1.2, .34 * s, 2.14), (.15, .15, .19), (0, 0, math.radians(20 * s))),
                   ball(DARK, (1.3, .37 * s, 2.14), (.075, .085, .115)),
                   ball(WHITE, (1.365, .35 * s, 2.2), (.025, .03, .035)),
                   ball(ORANGE, (1.62, .09 * s, 1.915), (.03, .02, .012))]
     # Bec : deux demi-spatules relevées au bout
-    parts.append(blob(ORANGE, [ball(ORANGE, (1.42, 0, 1.84), (.36, .33, .1), (0, math.radians(4), 0)),
+    head.append(blob(ORANGE, [ball(ORANGE, (1.42, 0, 1.84), (.36, .33, .1), (0, math.radians(4), 0)),
                                ball(ORANGE, (1.72, 0, 1.87), (.17, .26, .065), (0, math.radians(-14), 0))], .03, 5))
-    parts.append(ball(ORANGE, (1.42, 0, 1.71), (.3, .25, .07), (0, math.radians(6), 0)))
-    parts.append(ball(RED, (1.4, 0, 1.775), (.26, .22, .035)))
+    head.append(ball(ORANGE, (1.42, 0, 1.71), (.3, .25, .07), (0, math.radians(6), 0)))
+    head.append(ball(RED, (1.4, 0, 1.775), (.26, .22, .035)))
     for k, (x, tilt) in enumerate(((.7, -25), (.82, 5), (.95, 35))):  # houppette
-        parts.append(cyl(YELLOW, (x - .1, 0, 2.66), .07, .3, (0, math.radians(tilt - 30), 0), r2=.015, bevel=0, n=12))
+        head.append(cyl(YELLOW, (x - .1, 0, 2.66), .07, .3, (0, math.radians(tilt - 30), 0), r2=.015, bevel=0, n=12))
+    moving_part("CanardTete", "Canard", (.66, 0, 1.4), head)
     return group("Canard", (-6.5, 2.1, 0), parts, -28)
 
 
@@ -395,14 +410,19 @@ def build_laptop():
     flat(mat("ApercuFond", (.03, .04, .09), .4, 0, .4), 2.05, 1.95, 1.5, 2.7)
     for k, c in enumerate(PAD_COLORS):  # aperçu : la roue du jeu
         a = math.radians(90 - 90 * k)
-        lid.append(box(mat(f"Bouton{k}", c), (2.05 + math.cos(a) * .36, -.09, 2.1 + math.sin(a) * .36), (.34, .008, .34),
+        lid.append(box(mat(f"Apercu{k}", c, .4, 0, 1.1), (2.05 + math.cos(a) * .36, -.09, 2.1 + math.sin(a) * .36), (.34, .008, .34),
                        (0, math.radians(45), 0), bevel=0))
     # Autocollants au dos de l'écran
     lid += [cyl(YELLOW, (-1.6, .07, 2.6), .45, .02, FLAT_Y, bevel=0), cyl(PINK, (1.3, .07, 1.7), .4, .02, FLAT_Y, bevel=0, n=6)]
     screen = group("EcranPC", (0, 1.6, .2), lid)
     screen.rotation_euler.x = math.radians(-18)
     apply(screen)
-    return group("Ordinateur", (0, 5.85, 0), parts + [screen])
+    cover = box(SCREEN, (0, 0, 1.45), (3.7, .004, 2.9), bevel=0)
+    tilt = math.radians(-18)
+    base = Vector((-.45, 1.6 - .094 * math.cos(tilt) - .56 * math.sin(tilt), .2 + .56 * math.cos(tilt) - .094 * math.sin(tilt)))
+    moving_part("CacheCode", "Ordinateur", (0, 0, 0), [cover], -18)
+    MOVING[-1].location = base
+    return group("Ordinateur", (0, 7.1, 0), parts + [screen])
 
 
 def build_headphones():
@@ -416,7 +436,7 @@ def build_headphones():
                   curve(SILVER, [(1.3 * s, .02, .68), (1.36 * s, -.2, 1.28), (1.3 * s, -.5, 1.32)], .05),
                   curve(SILVER, [(1.3 * s, .02, .68), (1.36 * s, -.2, .1), (1.3 * s, -.5, .08)], .05)]
         cup = [lathe(DARK, [(0, .34), (.42, .33), (.56, .27), (.64, .14), (.66, 0), (.64, -.08), (0, -.08)]),
-               lathe(VIOLET, [(.4, .335), (.4, .37), (.36, .39), (.32, .37), (.32, .335)]),
+               lathe(mat("CasqueLed", (.45, .2, 1), .4, 0, 1.2), [(.4, .335), (.4, .37), (.36, .39), (.32, .37), (.32, .335)]),
                cyl(SILVER, (0, 0, .35), .22, .04, bevel=.015),
                torus(RUBBER, (0, 0, -.18), .46, .18, n=40), cyl(GREY, (0, 0, -.1), .4, .06, bevel=0)]
         for k in range(8):
@@ -592,7 +612,8 @@ def build_clap():
         apply(o)
         return o
 
-    parts += [arm(.95, 0), arm(1.0, 17)]
+    parts.append(arm(.95, 0))
+    moving_part("ClapBras", "Clap", (-1.4, 1.0, .13), [arm(1.0, 0)])
     # Charnière
     parts += [box(SILVER, (-1.3, .95, .235), (.4, .42, .03), bevel=.01), cyl(SILVER, (-1.36, .98, .27), .13, .1, n=24),
               cyl(DARK, (-1.36, .98, .325), .05, .02, n=6, bevel=0)]
@@ -733,7 +754,7 @@ def render(folder, objects):
              "B_partie": ((0, -d * math.cos(t), d * math.sin(t)), (0, 0, 0)), "dessus": ((0, -.01, 24), (0, 0, 0))}
     # Gros plans de contrôle
     for o in objects:
-        if o.name.startswith("Bouton") or o.name == "Table":
+        if o.name.startswith("Bouton") or o.name == "Table" or o in MOVING:
             continue
         box_ = [o.matrix_world @ Vector(c) for c in o.bound_box]
         center = sum(box_, Vector()) / 8
@@ -751,13 +772,14 @@ def render(folder, objects):
 def export(folder, objects):
     os.makedirs(folder, exist_ok=True)
     for o in objects:
+        parent, o.parent = o.parent, None
         loc, rot = o.location.copy(), o.rotation_euler.copy()
         o.location, o.rotation_euler = (0, 0, 0), (0, 0, 0)
         bpy.ops.object.select_all(action="DESELECT")
         o.select_set(True)
         bpy.ops.export_scene.fbx(filepath=os.path.join(folder, o.name + ".fbx"), use_selection=True,
                                  apply_scale_options="FBX_SCALE_ALL", bake_space_transform=True, mesh_smooth_type="FACE")
-        o.location, o.rotation_euler = loc, rot
+        o.location, o.rotation_euler, o.parent = loc, rot, parent
 
 
 def export_layout(folder, objects):
@@ -768,7 +790,8 @@ def export_layout(folder, objects):
         materials.append({"name": m.name, "color": list(p.inputs["Base Color"].default_value)[:3],
                           "roughness": p.inputs["Roughness"].default_value, "metallic": p.inputs["Metallic"].default_value,
                           "emission": p.inputs["Emission Strength"].default_value})
-    places = [{"name": o.name, "position": list(o.location), "angle": math.degrees(o.rotation_euler.z)} for o in objects]
+    places = [{"name": o.name, "position": list(o.location), "angle": math.degrees(o.rotation_euler.z),
+               "tilt": math.degrees(o.rotation_euler.x), "parent": o.get("parent", "")} for o in objects]
     with open(os.path.join(folder, "layout.json"), "w", encoding="utf-8") as f:
         json.dump({"objects": places, "materials": materials}, f, indent=1)
 
@@ -779,6 +802,11 @@ def main():
     objects = [f() for f in (build_table, build_wheel_base, build_duck, build_laptop, build_headphones, build_camera, build_mug,
                              build_tablet, build_gamepad, build_clap, build_swatches, build_lamp, build_notes)]
     objects += build_pads()
+    for o in MOVING:
+        o.parent = bpy.data.objects[o["parent"]]
+    if "ClapBras" in bpy.data.objects:
+        bpy.data.objects["ClapBras"].rotation_euler.z = math.radians(17)
+    objects += MOVING
 
     total = 0
     for o in objects:

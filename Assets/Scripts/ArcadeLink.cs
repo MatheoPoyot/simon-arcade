@@ -24,6 +24,12 @@ public class ArcadeLink : MonoBehaviour
     [Header("URL WebSocket du site compagnon")]
     [SerializeField] private string serverUrl = "ws://localhost:5000/ws?role=arcade";
     [SerializeField] private bool enableLink = true;
+    [Tooltip("Dans l'éditeur, se connecte au serveur local et jamais au vrai site")]
+    [SerializeField] private bool useLocalServerInEditor = true;
+
+    private const string LocalServerUrl = "ws://localhost:5000/ws?role=arcade";
+
+    private string ServerUrl => Application.isEditor && useLocalServerInEditor ? LocalServerUrl : serverUrl;
 
     /// <summary>Sabotage reçu du site : (type, pseudo du saboteur)</summary>
     public event Action<string, string> OnSabotage;
@@ -44,6 +50,7 @@ public class ArcadeLink : MonoBehaviour
         public string reason;
         public string kind;
         public string by;
+        public string key;
     }
 
 #pragma warning disable 0649 // champs remplis par JsonUtility
@@ -87,7 +94,7 @@ public class ArcadeLink : MonoBehaviour
         if (!enableLink || string.IsNullOrEmpty(serverUrl)) return;
 
 #if UNITY_WEBGL && !UNITY_EDITOR
-        ArcadeLink_Connect(serverUrl, gameObject.name);
+        ArcadeLink_Connect(ServerUrl, gameObject.name);
 #else
         cts = new CancellationTokenSource();
         _ = ConnectLoop(cts.Token);
@@ -121,6 +128,10 @@ public class ArcadeLink : MonoBehaviour
 
     #region Messages envoyés au site
 
+    /// <summary>Premier message : la borne s'identifie auprès du serveur</summary>
+    private void SendHello() =>
+        Send(new OutMessage { type = "hello", key = ArcadeKey.Value });
+
     public void SendGameStart(GameMode mode) =>
         Send(new OutMessage { type = "game:start", mode = mode.ToString() });
 
@@ -152,7 +163,7 @@ public class ArcadeLink : MonoBehaviour
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     // Callbacks appelés par ArcadeLink.jslib
-    public void OnSocketOpen(string _) { IsConnected = true; Debug.Log("ArcadeLink: connecté au site compagnon."); }
+    public void OnSocketOpen(string _) { IsConnected = true; SendHello(); Debug.Log("ArcadeLink: connecté au site compagnon."); }
     public void OnSocketClosed(string _) { IsConnected = false; }
     public void OnSocketMessage(string raw) { inbox.Enqueue(raw); }
 #else
@@ -164,9 +175,10 @@ public class ArcadeLink : MonoBehaviour
             socket = new ClientWebSocket();
             try
             {
-                await socket.ConnectAsync(new Uri(serverUrl), token);
+                await socket.ConnectAsync(new Uri(ServerUrl), token);
                 IsConnected = true;
                 retryMs = 1000;
+                SendHello();
                 Debug.Log("ArcadeLink: connecté au site compagnon.");
                 await ReceiveLoop(token);
             }

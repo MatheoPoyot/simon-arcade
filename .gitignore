@@ -45,3 +45,7 @@ node_modules/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Clé partagée avec le serveur du site
+/Assets/Resources/SimonArcade/arcade-key.txt
+/Assets/Resources/SimonArcade/arcade-key.txt.meta

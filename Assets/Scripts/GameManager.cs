@@ -58,6 +58,15 @@ public static class GameModeInfo
         _ => ""
     };
 
+    /// <summary>Titre honorifique selon la manche atteinte</summary>
+    public static string GetRank(int round) => round switch
+    {
+        >= 13 => "MAÎTRE DU SIMON",
+        >= 8 => "CANARD CONFIRMÉ",
+        >= 4 => "APPRENTI CANARD",
+        _ => "MÉMOIRE DE POISSON ROUGE"
+    };
+
     public static string GetSlug(GameMode mode) => mode switch
     {
         GameMode.ArcadeEvolution => "simon-arcade",
@@ -93,6 +102,16 @@ public static class GameModeInfo
 public class GameManager : MonoBehaviour
 {
     public static GameManager Instance { get; private set; }
+
+    // Réactions du décor 3D. Les abonnés doivent se désabonner dans OnDestroy :
+    // sans rechargement de domaine, ces événements survivent à l'arrêt du mode Play.
+    public static event System.Action<int> OnNote;
+    public static event System.Action OnGo;
+    public static event System.Action OnRoundSuccess;
+    public static event System.Action OnError;
+    public static event System.Action<float> OnBlackout;
+
+    public static void RaiseNote(int slot) => OnNote?.Invoke(slot);
 
     [Header("Composants Clés")]
     public WheelController wheel;
@@ -141,7 +160,11 @@ public class GameManager : MonoBehaviour
     private readonly Queue<PendingSabotage> pendingSabotages = new Queue<PendingSabotage>();
     private bool sabotagedThisRound = false;
     private float sabotageTimerFactor = 1f;
-    private bool blackoutPending = false;
+    // Sabotage qui gêne la vue, appliqué au début du tour du joueur (blackout, coffee, duck)
+    private string pendingObstruction = null;
+
+    // Démonstration des règles avant la première partie d'un nouveau joueur
+    private bool tutorialPending = true;
 
     // Mode Duo
     private int currentPlayer = 1;
@@ -412,6 +435,7 @@ public class GameManager : MonoBehaviour
     private void HandleModeSelectInput()
     {
         if (inputReader == null || Anatidae.HighscoreManager.IsHighscoreInputScreenShown) return;
+        if (AttractMode.Instance != null && AttractMode.Instance.ConsumeInput(inputReader)) return;
 
         int vert = inputReader.ReadMenuVertical();
         if (vert != 0)
@@ -501,12 +525,18 @@ public class GameManager : MonoBehaviour
         if (ArcadeMusicPlayer.Instance != null)
             ArcadeMusicPlayer.Instance.PlayGame(activeMode, 1);
 
-        if (arcadeLink != null)
-            arcadeLink.SendGameStart(activeMode);
-
         // 3D : la caméra passe au-dessus de la roue avant le décompte
         if (CameraDirector.Instance != null)
             yield return CameraDirector.Instance.ToGame();
+
+        if (tutorialPending)
+        {
+            tutorialPending = false;
+            yield return TutorialRoutine();
+        }
+
+        if (arcadeLink != null)
+            arcadeLink.SendGameStart(activeMode);
 
         // Décompte arcade : 3... 2... 1... GO !
         string[] counts = { "3", "2", "1", "GO !" };
@@ -515,6 +545,7 @@ public class GameManager : MonoBehaviour
             bool isGo = (i == counts.Length - 1);
             if (ArcadeAudioSynthesizer.Instance != null)
                 ArcadeAudioSynthesizer.Instance.PlayCountdown(isGo);
+            if (isGo) OnGo?.Invoke();
 
             if (ArcadeHUD.Instance != null)
                 ArcadeHUD.Instance.ShowStatus(counts[i], isGo ? new Color(0.2f, 1f, 0.4f) : Color.white, isGo ? 1.5f : 1.25f);
@@ -528,6 +559,72 @@ public class GameManager : MonoBehaviour
         StartCoroutine(NextRoundRoutine());
     }
 
+    /// <summary>
+    /// Un nouveau joueur arrive : la prochaine partie commencera par la démonstration
+    /// </summary>
+    public void RequestTutorial() => tutorialPending = true;
+
+    /// <summary>
+    /// Démonstration des règles sur la roue, en trois temps. Un bouton la passe.
+    /// </summary>
+    private IEnumerator TutorialRoutine()
+    {
+        int[] demo = { 0, 1, 2 };
+        tutorialSkipped = false;
+        if (ArcadeHUD.Instance != null) ArcadeHUD.Instance.SetTutorialHelp();
+
+        // L'appui qui a lancé le mode ne doit pas passer la démonstration
+        yield return new WaitForSeconds(0.2f);
+
+        yield return TutorialStep("1. OBSERVE", new Color(0.4f, 0.85f, 1f), demo, 0.4f, 0.3f, false);
+        if (!tutorialSkipped)
+            yield return TutorialStep("2. REPRODUIS AU JOYSTICK", new Color(0.2f, 1f, 0.5f), demo, 0.35f, 0.35f, true);
+        if (!tutorialSkipped)
+        {
+            if (ArcadeHUD.Instance != null) ArcadeHUD.Instance.ShowCombo(3);
+            yield return TutorialStep("3. VA VITE : COMBO !", new Color(1f, 0.85f, 0.15f), new[] { 0, 1, 2, 3 }, 0.16f, 0.12f, true);
+        }
+
+        if (wheel != null) wheel.ResetWheelToDefaults();
+        if (ArcadeHUD.Instance != null)
+        {
+            ArcadeHUD.Instance.HideCombo();
+            ArcadeHUD.Instance.SetControlsHelp(IsDuo);
+        }
+        if (!tutorialSkipped) yield return new WaitForSeconds(0.4f);
+    }
+
+    private bool tutorialSkipped;
+
+    private IEnumerator TutorialStep(string text, Color color, int[] slots, float light, float gap, bool asPlayer)
+    {
+        if (ArcadeHUD.Instance != null) ArcadeHUD.Instance.ShowStatus(text, color);
+        yield return WaitOrSkip(0.7f);
+
+        foreach (int slot in slots)
+        {
+            if (tutorialSkipped) yield break;
+            StartCoroutine(wheel.HighlightSlot(slot, light, !asPlayer));
+            if (asPlayer)
+            {
+                if (ArcadeAudioSynthesizer.Instance != null) ArcadeAudioSynthesizer.Instance.PlayPlayerNote(slot);
+                if (JuiceController.Instance != null) JuiceController.Instance.SpawnBurst(wheel.GetSlotWorldCenter(slot), wheel.GetSlotColor(slot));
+            }
+            yield return WaitOrSkip(light + gap);
+        }
+        yield return WaitOrSkip(0.5f);
+    }
+
+    private IEnumerator WaitOrSkip(float duration)
+    {
+        for (float t = 0f; t < duration && !tutorialSkipped; t += Time.deltaTime)
+        {
+            if (inputReader != null && (inputReader.IsStartButtonPressed() || inputReader.IsActionButtonPressed()))
+                tutorialSkipped = true;
+            yield return null;
+        }
+    }
+
     private IEnumerator NextRoundRoutine()
     {
         round++;
@@ -535,7 +632,7 @@ public class GameManager : MonoBehaviour
         currentState = GameState.ComputerTurn;
         sabotagedThisRound = false;
         sabotageTimerFactor = 1f;
-        blackoutPending = false;
+        pendingObstruction = null;
 
         // Duo : le joueur qui commence alterne à chaque manche pour l'équité
         firstPlayerOfRound = (round % 2 == 1) ? 1 : 2;
@@ -656,14 +753,40 @@ public class GameManager : MonoBehaviour
             WheelChassis.Instance.SetPhasePlayerTurn();
 
         // Sabotage BLACKOUT : l'écran s'éteint alors que le chrono tourne déjà
-        if (blackoutPending)
+        // (même principe pour la tache de café et le passage du canard)
+        if (pendingObstruction != null)
         {
-            blackoutPending = false;
-            if (JuiceController.Instance != null)
-                JuiceController.Instance.Blackout(1.1f);
-            if (ArcadeAudioSynthesizer.Instance != null)
-                ArcadeAudioSynthesizer.Instance.PlayBlackout();
+            ApplyObstruction(pendingObstruction);
+            pendingObstruction = null;
         }
+    }
+
+    private void ApplyObstruction(string kind)
+    {
+        if (kind == "coffee")
+        {
+            if (JuiceController.Instance != null)
+                JuiceController.Instance.CoffeeSplash(2.5f);
+            if (ArcadeAudioSynthesizer.Instance != null)
+                ArcadeAudioSynthesizer.Instance.PlaySplash();
+            return;
+        }
+
+        // En 2D il n'y a pas de canard : blackout à la place
+        if (kind == "duck" && DuckActor.Instance != null)
+        {
+            DuckActor.Instance.Cross(2.2f);
+            if (ArcadeAudioSynthesizer.Instance != null)
+                ArcadeAudioSynthesizer.Instance.PlayQuack();
+            return;
+        }
+
+        const float duration = 1.1f;
+        if (JuiceController.Instance != null)
+            JuiceController.Instance.Blackout(duration);
+        if (ArcadeAudioSynthesizer.Instance != null)
+            ArcadeAudioSynthesizer.Instance.PlayBlackout();
+        OnBlackout?.Invoke(duration);
     }
 
     private IEnumerator ApplyActiveTwistRoutine()
@@ -809,9 +932,13 @@ public class GameManager : MonoBehaviour
                 break;
 
             case "blackout":
-                blackoutPending = true;
+            case "coffee":
+            case "duck":
+                pendingObstruction = sabotage.kind;
+                string warning = sabotage.kind == "coffee" ? "ATTENTION AU CAFÉ !"
+                    : sabotage.kind == "duck" && DuckActor.Instance != null ? "COIN COIN !" : "BLACKOUT IMMINENT !";
                 if (ArcadeHUD.Instance != null)
-                    ArcadeHUD.Instance.ShowStatus("BLACKOUT IMMINENT !", new Color(0.6f, 0.8f, 1f));
+                    ArcadeHUD.Instance.ShowStatus(warning, new Color(0.6f, 0.8f, 1f));
                 yield return new WaitForSeconds(0.35f);
                 break;
         }
@@ -941,6 +1068,8 @@ public class GameManager : MonoBehaviour
         if (currentState == GameState.GameOver) return;
         currentState = GameState.GameOver;
         gameOverInputReady = false;
+        OnError?.Invoke();
+        if (JuiceController.Instance != null) JuiceController.Instance.ClearSplash();
         StartCoroutine(GameOverRoutine(reason));
     }
 
@@ -977,6 +1106,9 @@ public class GameManager : MonoBehaviour
 
     private IEnumerator RoundSuccessRoutine()
     {
+        OnRoundSuccess?.Invoke();
+        if (JuiceController.Instance != null) JuiceController.Instance.ClearSplash();
+
         if (ArcadeMusicPlayer.Instance != null)
             ArcadeMusicPlayer.Instance.SetPlayerTurn(false);
 

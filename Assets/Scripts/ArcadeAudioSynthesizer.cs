@@ -38,6 +38,8 @@ public class ArcadeAudioSynthesizer : MonoBehaviour
     private AudioClip sabotageAlarmClip;
     private AudioClip blackoutClip;
     private AudioClip turboSabotageClip;
+    private AudioClip splashClip;
+    private AudioClip quackClip;
     private AudioClip duoSwitchClip;
     private AudioClip newRecordClip;
     private AudioClip letterMoveClip;
@@ -130,6 +132,9 @@ public class ArcadeAudioSynthesizer : MonoBehaviour
         sabotageAlarmClip = CreateSirenClip("SabotageAlarm", 660f, 880f, 0.7f);
         turboSabotageClip = CreateFrequencySweepClip("TurboSabotage", 200f, 1400f, 0.4f);
         blackoutClip = CreateFrequencySweepClip("Blackout", 420f, 40f, 0.65f);
+
+        splashClip = CreateWhooshClip("Splash", 0.5f);
+        quackClip = CreateSirenClip("Quack", 290f, 430f, 0.4f);
 
         // 12. Passage de relais en Duo et nouveau record
         duoSwitchClip = CreateArpeggioClip("DuoSwitch", new[] { 659.25f, 880f }, 0.1f);
@@ -280,6 +285,16 @@ public class ArcadeAudioSynthesizer : MonoBehaviour
     public void PlayBlackout()
     {
         if (blackoutClip != null) sfxSource.PlayOneShot(blackoutClip, 0.9f);
+    }
+
+    public void PlaySplash()
+    {
+        if (splashClip != null) PlayPitched(splashClip, 0.6f, 0.9f);
+    }
+
+    public void PlayQuack()
+    {
+        if (quackClip != null) PlayPitched(quackClip, 0.9f, 0.7f);
     }
 
     public void PlayDuoSwitch()

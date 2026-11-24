@@ -13,6 +13,12 @@ public class ScoreSender : MonoBehaviour
     [Header("URL de l'API de votre site Web compagnon")]
     [SerializeField] private string apiUrl = "http://localhost:5000/api/scores";
     [SerializeField] private bool useAnatidaeProxy = true;
+    [Tooltip("Dans l'éditeur, envoie les scores au serveur local et jamais au vrai site")]
+    [SerializeField] private bool useLocalServerInEditor = true;
+
+    private const string LocalApiUrl = "http://localhost:5000/api/scores";
+
+    private string ApiUrl => Application.isEditor && useLocalServerInEditor ? LocalApiUrl : apiUrl;
 
     [System.Serializable]
     public class ScorePayload
@@ -20,6 +26,7 @@ public class ScoreSender : MonoBehaviour
         public string player_tag;
         public int score;
         public string game_mode;
+        public string key;
     }
 
     public void SendScore(string tag, int finalScore, GameMode mode, System.Action onSent = null)
@@ -32,7 +39,7 @@ public class ScoreSender : MonoBehaviour
     /// </summary>
     public UnityWebRequest CreateRecordsRequest()
     {
-        string url = apiUrl.Replace("/api/scores", "/api/records");
+        string url = ApiUrl.Replace("/api/scores", "/api/records");
         return useAnatidaeProxy && Application.platform == RuntimePlatform.WebGLPlayer
             ? AnatidaeProxyWebRequest.Get(url)
             : UnityWebRequest.Get(url);
@@ -44,7 +51,8 @@ public class ScoreSender : MonoBehaviour
         {
             player_tag = string.IsNullOrEmpty(tag) ? "P1" : tag,
             score = finalScore,
-            game_mode = modeName
+            game_mode = modeName,
+            key = ArcadeKey.Value
         };
 
         string json = JsonUtility.ToJson(data);
@@ -52,11 +60,11 @@ public class ScoreSender : MonoBehaviour
 
         if (useAnatidaeProxy && Application.platform == RuntimePlatform.WebGLPlayer)
         {
-            request = AnatidaeProxyWebRequest.Post(apiUrl, json, "application/json");
+            request = AnatidaeProxyWebRequest.Post(ApiUrl, json, "application/json");
         }
         else
         {
-            request = new UnityWebRequest(apiUrl, "POST");
+            request = new UnityWebRequest(ApiUrl, "POST");
             byte[] bodyRaw = Encoding.UTF8.GetBytes(json);
             request.uploadHandler = new UploadHandlerRaw(bodyRaw);
             request.downloadHandler = new DownloadHandlerBuffer();

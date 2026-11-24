@@ -34,6 +34,9 @@ public class WheelController : MonoBehaviour
     [Tooltip("Intensité HDR des arcs allumés")]
     public float litIntensity = 2.2f;
 
+    [Tooltip("Symboles pour les joueurs daltoniens")]
+    public bool showSymbols = true;
+
     [Header("Version 3D (optionnel)")]
     [Tooltip("Boutons en volume, dans l'ordre des slots : leur émission suit l'allumage")]
     public Renderer[] padRenderers;
@@ -156,6 +159,9 @@ public class WheelController : MonoBehaviour
             slotTrans.localRotation = Quaternion.Euler(0f, 0f, -90f * i);
             slotTrans.localScale = Vector3.one;
 
+            if (showSymbols && Application.isPlaying)
+                PadSymbols.Attach(slotTrans, i, slots[i].sortingOrder + 2, PadDepth(slotTrans) - 0.02f);
+
             // Arc déjà enregistré dans la scène : on le réutilise tel quel
             Transform existing = slotTrans.Find("NeonArc");
             if (existing != null && existing.TryGetComponent(out arcs[i])) continue;
@@ -165,6 +171,13 @@ public class WheelController : MonoBehaviour
                 90f - halfSweep, halfSweep * 2f, slots[i].sortingOrder, new Vector2(0f, -slotRadius), 0.4f);
             arcs[i].SetStyle(0.12f, 0.1f);
         }
+    }
+
+    // En 3D, l'arc du slot est relevé au-dessus du bouton
+    private static float PadDepth(Transform slot)
+    {
+        Transform arc = slot.Find("NeonArc");
+        return arc != null ? arc.localPosition.z : 0f;
     }
 
     private static Vector3 DirectionVector(int index) => index switch
@@ -306,6 +319,8 @@ public class WheelController : MonoBehaviour
         {
             ArcadeAudioSynthesizer.Instance.PlaySlotTone(index, duration);
         }
+
+        GameManager.RaiseNote(index);
 
         // Le fond réagit à chaque note
         if (NeonBackground.Instance != null)

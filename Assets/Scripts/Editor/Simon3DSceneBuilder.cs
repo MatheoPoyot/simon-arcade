@@ -22,6 +22,7 @@ public static class Simon3DSceneBuilder
     private const string TargetScene = "Assets/Scenes/Simon3D.unity";
     private const string ModelFolder = "Assets/Models/Simon3D";
     private const string RendererPath = "Assets/Settings/Renderer3D.asset";
+    private const string QrPath = "Assets/Resources/SimonArcade/UI/qr-live.png";
     private const string PipelinePath = "Assets/Settings/UniversalRP.asset";
 
     // Les FBX de Blender arrivent en (-x, z, -y) : ramène le dessus de la table vers -Z
@@ -41,6 +42,8 @@ public static class Simon3DSceneBuilder
         public string name;
         public float[] position;
         public float angle;
+        public float tilt;
+        public string parent;
     }
 
     [Serializable]
@@ -80,10 +83,21 @@ public static class Simon3DSceneBuilder
         WheelController wheel = Object.FindFirstObjectByType<WheelController>();
         wheel.padRenderers = new Renderer[4];
         Transform decor = new GameObject("Decor3D").transform;
+        var spawned = new Dictionary<string, Transform>();
 
         foreach (Place place in layout.objects)
         {
             GameObject instance = SpawnModel(place.name, materials);
+            spawned[place.name] = instance.transform;
+
+            // Pièce mobile : placée dans le repère FBX de son objet, en (-x, z, -y)
+            if (!string.IsNullOrEmpty(place.parent))
+            {
+                instance.transform.SetParent(spawned[place.parent], false);
+                instance.transform.localPosition = new Vector3(-place.position[0], place.position[2], -place.position[1]);
+                instance.transform.localRotation = Quaternion.Euler(place.tilt, -place.angle, 0f);
+                continue;
+            }
             if (place.name.StartsWith("Bouton"))
             {
                 int slot = place.name[place.name.Length - 1] - '0';
@@ -102,9 +116,10 @@ public static class Simon3DSceneBuilder
         EditorUtility.SetDirty(wheel);
 
         RaiseNeon(wheel.transform);
-        BuildLights(decor);
+        Light lamp = BuildLights(decor);
         BuildCamera(rendererIndex);
-        LayoutMenu();
+        RectTransform qr = LayoutMenu();
+        BuildActors(decor, spawned, lamp, qr);
         ReplacePostFX();
 
         EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene());
@@ -222,7 +237,26 @@ public static class Simon3DSceneBuilder
         return list.arraySize - 1;
     }
 
-    private static void BuildLights(Transform decor)
+    private static void BuildActors(Transform decor, Dictionary<string, Transform> spawned, Light lamp, RectTransform qr)
+    {
+        var duck = new SerializedObject(spawned["Canard"].gameObject.AddComponent<DuckActor>());
+        duck.FindProperty("head").objectReferenceValue = spawned["CanardTete"];
+        duck.ApplyModifiedPropertiesWithoutUndo();
+
+        var actor = new SerializedObject(decor.gameObject.AddComponent<DecorActor>());
+        actor.FindProperty("codeCover").objectReferenceValue = spawned["CacheCode"];
+        actor.FindProperty("clapArm").objectReferenceValue = spawned["ClapBras"];
+        actor.FindProperty("lampLight").objectReferenceValue = lamp;
+        actor.FindProperty("lampRenderer").objectReferenceValue = spawned["Lampe"].GetComponentInChildren<Renderer>();
+        actor.FindProperty("headphonesRenderer").objectReferenceValue = spawned["Casque"].GetComponentInChildren<Renderer>();
+        actor.ApplyModifiedPropertiesWithoutUndo();
+
+        var attract = new SerializedObject(new GameObject("AttractMode").AddComponent<AttractMode>());
+        attract.FindProperty("qrBlock").objectReferenceValue = qr;
+        attract.ApplyModifiedPropertiesWithoutUndo();
+    }
+
+    private static Light BuildLights(Transform decor)
     {
         RenderSettings.ambientMode = AmbientMode.Flat;
         RenderSettings.ambientLight = new Color(0.2f, 0.21f, 0.3f);
@@ -233,7 +267,9 @@ public static class Simon3DSceneBuilder
         key.shadows = LightShadows.Soft;
         key.shadowStrength = 0.75f;
 
-        AddLight("LumiereLampe", LightType.Point, ToUnity(-8.9f, .3f, 3.2f), new Color(1f, 0.62f, 0.3f), 14f, decor).range = 9f;
+        Light lamp = AddLight("LumiereLampe", LightType.Point, ToUnity(-8.9f, .3f, 3.2f), new Color(1f, 0.62f, 0.3f), 14f, decor);
+        lamp.range = 9f;
+        return lamp;
     }
 
     private static Light AddLight(string name, LightType type, Vector3 position, Color color, float intensity, Transform parent)
@@ -306,7 +342,7 @@ public static class Simon3DSceneBuilder
     /// <summary>
     /// Carte du mode réduite à gauche : la roue et le canard restent visibles
     /// </summary>
-    private static void LayoutMenu()
+    private static RectTransform LayoutMenu()
     {
         ArcadeHUD hud = Object.FindFirstObjectByType<ArcadeHUD>(FindObjectsInactive.Include);
         hud.hudCanvas.planeDistance = 2f;
@@ -322,8 +358,8 @@ public static class Simon3DSceneBuilder
         Place("ModeCard", 1f, new Vector2(x, -20f));
         Place("NavHint", 1.2f, new Vector2(x, -275f));
         Place("StartPrompt", 1.15f, new Vector2(x, 160f));
-        Place("LeftArrow", 1.2f, new Vector2(x - 435f, -20f));
-        Place("RightArrow", 1.2f, new Vector2(x + 435f, -20f));
+        Place("LeftArrow", 1.2f, new Vector2(x - 412f, -20f));
+        Place("RightArrow", 1.2f, new Vector2(x + 412f, -20f));
         RectTransform title = hud.menuTitleText.rectTransform;
         title.localScale = Vector3.one;
         title.anchoredPosition = new Vector2(x, title.anchoredPosition.y);
@@ -335,6 +371,7 @@ public static class Simon3DSceneBuilder
         prompt.anchorMin = prompt.anchorMax = new Vector2(0.5f, 0f);
         prompt.anchoredPosition = new Vector2(x, 130f);
         prompt.sizeDelta = new Vector2(766f, 190f);
+        prompt.GetComponent<UnityEngine.UI.Image>().color = new Color(0.01f, 0.015f, 0.04f, 0.95f);
         // Devant le voile plein écran, derrière les textes
         int firstText = hud.GetComponentsInChildren<RectTransform>(true)
             .Where(r => r.parent == prompt.parent && (r.name == "NavHint" || r.name == "StartPrompt")).Min(r => r.GetSiblingIndex());
@@ -351,6 +388,40 @@ public static class Simon3DSceneBuilder
             bool fullscreen = veil.rectTransform.rect.width >= 1900f && veil.rectTransform.rect.height >= 1000f;
             if (fullscreen) veil.color = new Color(veil.color.r, veil.color.g, veil.color.b, 0.12f);
         }
+
+        return BuildQrBlock(hud);
+    }
+
+    /// <summary>
+    /// QR code vers la page Live, en bas à droite du menu
+    /// </summary>
+    private static RectTransform BuildQrBlock(ArcadeHUD hud)
+    {
+        var block = new GameObject("QrBlock", typeof(RectTransform), typeof(UnityEngine.UI.Image)).GetComponent<RectTransform>();
+        block.SetParent(hud.modeMenuPanel.transform, false);
+        block.anchorMin = block.anchorMax = block.pivot = new Vector2(1f, 0f);
+        block.anchoredPosition = new Vector2(-40f, 40f);
+        block.sizeDelta = new Vector2(250f, 300f);
+        block.GetComponent<UnityEngine.UI.Image>().color = new Color(0.01f, 0.015f, 0.04f, 0.95f);
+
+        var qr = new GameObject("QrCode", typeof(RectTransform), typeof(UnityEngine.UI.RawImage)).GetComponent<UnityEngine.UI.RawImage>();
+        qr.transform.SetParent(block, false);
+        qr.texture = AssetDatabase.LoadAssetAtPath<Texture2D>(QrPath);
+        qr.rectTransform.sizeDelta = new Vector2(220f, 220f);
+        qr.rectTransform.anchoredPosition = new Vector2(0f, 25f);
+
+        var caption = new GameObject("QrTexte", typeof(RectTransform), typeof(TMPro.TextMeshProUGUI)).GetComponent<TMPro.TMP_Text>();
+        caption.transform.SetParent(block, false);
+        caption.text = "SABOTE LA PARTIE !";
+        caption.fontSize = 24f;
+        caption.alignment = TMPro.TextAlignmentOptions.Center;
+        caption.color = NeonTheme.Magenta;
+        caption.rectTransform.sizeDelta = new Vector2(236f, 50f);
+        caption.rectTransform.anchoredPosition = new Vector2(0f, -117f);
+        NeonTheme.StyleText(caption, true);
+        caption.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+        caption.characterSpacing = 0f;
+        return block;
     }
 
     private static RectTransform AddBand(GameObject panel, string name, float edge, float height)

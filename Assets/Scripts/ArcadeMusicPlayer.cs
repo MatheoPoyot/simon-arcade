@@ -68,6 +68,8 @@ public class ArcadeMusicPlayer : MonoBehaviour
     public bool IsLayerAudible => layerSource != null && layerSource.isPlaying && layerLevel > 0f;
     public bool IsPlaying => sources[activeSource] != null && sources[activeSource].isPlaying;
     public int CurrentTrack => currentTrack;
+    /// <summary>Tempo de la boucle en cours, 0 en silence</summary>
+    public float CurrentBpm => currentTrack == NoTrack ? 0f : TrackBpm[currentTrack];
 
     private void Awake()
     {

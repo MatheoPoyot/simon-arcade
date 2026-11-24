@@ -177,6 +177,17 @@ public class InputReader : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Vrai si une commande quelconque est active (touche, bouton ou joystick des deux joueurs)
+    /// </summary>
+    public bool AnyInput()
+    {
+        if (Input.anyKey) return true;
+        foreach (string axis in new[] { "P1_Horizontal", "P1_Vertical", "P2_Horizontal", "P2_Vertical" })
+            if (Mathf.Abs(SafeGetAxis(axis)) > releaseThreshold) return true;
+        return false;
+    }
+
     private bool menuStickEngaged = false;
 
     /// <summary>

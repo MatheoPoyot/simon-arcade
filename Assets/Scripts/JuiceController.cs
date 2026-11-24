@@ -283,6 +283,95 @@ public class JuiceController : MonoBehaviour
         flashImage.color = new Color(0f, 0f, 0f, 0f);
     }
 
+    private Image[] splashes;
+    private Coroutine splashCoroutine;
+
+    /// <summary>
+    /// Sabotage CAFÉ : taches qui cachent une partie de la roue, coulent puis s'effacent
+    /// </summary>
+    public void CoffeeSplash(float duration)
+    {
+        if (splashes == null) CreateSplashes();
+        if (splashCoroutine != null) StopCoroutine(splashCoroutine);
+        splashCoroutine = StartCoroutine(SplashRoutine(duration));
+    }
+
+    /// <summary>Retire les taches (manche finie avant qu'elles ne s'effacent)</summary>
+    public void ClearSplash()
+    {
+        if (splashes == null) return;
+        if (splashCoroutine != null) StopCoroutine(splashCoroutine);
+        foreach (Image splash in splashes) splash.enabled = false;
+    }
+
+    private void CreateSplashes()
+    {
+        Sprite sprite = BuildSplashSprite();
+        splashes = new Image[3];
+        for (int i = 0; i < splashes.Length; i++)
+        {
+            var image = new GameObject("CafeSplash", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            image.transform.SetParent(flashCanvas.transform, false);
+            image.sprite = sprite;
+            image.raycastTarget = false;
+            image.enabled = false;
+            splashes[i] = image;
+        }
+    }
+
+    private static Sprite BuildSplashSprite()
+    {
+        const int size = 256;
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+        var pixels = new Color[size * size];
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                Vector2 p = new Vector2(x, y) / size * 2f - Vector2.one;
+                float angle = Mathf.Atan2(p.y, p.x);
+                // Contour irrégulier, plus sombre au bord comme une tache qui sèche
+                float edge = 0.7f + 0.1f * Mathf.Sin(angle * 5f + 0.7f) + 0.07f * Mathf.Sin(angle * 9f) + 0.05f * Mathf.Sin(angle * 14f + 2f);
+                float d = p.magnitude / edge;
+                Color c = Color.Lerp(new Color(0.24f, 0.12f, 0.05f), new Color(0.11f, 0.05f, 0.02f), Mathf.SmoothStep(0.75f, 1f, d));
+                c.a = Mathf.Clamp01((1f - d) * 40f);
+                pixels[y * size + x] = c;
+            }
+        }
+        texture.SetPixels(pixels);
+        texture.Apply();
+        return Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
+    }
+
+    private IEnumerator SplashRoutine(float duration)
+    {
+        // Le canvas n'a pas d'échelle de référence : tailles relatives à la hauteur de l'écran
+        float h = Screen.height;
+        var starts = new Vector2[splashes.Length];
+        for (int i = 0; i < splashes.Length; i++)
+        {
+            float angle = (i * 120f + Random.Range(-35f, 35f)) * Mathf.Deg2Rad;
+            starts[i] = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * (h * 0.2f);
+            splashes[i].rectTransform.sizeDelta = Vector2.one * (h * Random.Range(0.28f, 0.38f));
+            splashes[i].rectTransform.localRotation = Quaternion.Euler(0f, 0f, Random.Range(0f, 360f));
+            splashes[i].enabled = true;
+        }
+
+        for (float t = 0f; t < duration; t += Time.deltaTime)
+        {
+            float appear = Mathf.Clamp01(t / 0.12f);
+            float fade = Mathf.Clamp01((duration - t) / 0.5f);
+            for (int i = 0; i < splashes.Length; i++)
+            {
+                splashes[i].rectTransform.anchoredPosition = starts[i] + Vector2.down * (h * 0.03f * t);
+                splashes[i].rectTransform.localScale = Vector3.one * appear;
+                splashes[i].color = new Color(1f, 1f, 1f, 0.96f * fade);
+            }
+            yield return null;
+        }
+        ClearSplash();
+    }
+
     /// <summary>
     /// Pulsion d'échelle sur la roue entière
     /// </summary>

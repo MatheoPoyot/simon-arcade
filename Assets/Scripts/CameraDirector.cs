@@ -22,6 +22,11 @@ public class CameraDirector : MonoBehaviour
     [Tooltip("Hauteur de l'arc au-dessus du trajet direct")]
     [SerializeField] private float arcHeight = 2.5f;
 
+    [Header("Mode attract")]
+    [SerializeField] private float orbitRadius = 17f;
+    [SerializeField] private float orbitHeight = 9.5f;
+    [SerializeField] private float orbitDegreesPerSecond = 9f;
+
     [Header("Effets")]
     [Tooltip("Profondeur des étincelles et de l'onde de choc, juste au-dessus des boutons")]
     [SerializeField] private float effectDepth = -0.95f;
@@ -60,6 +65,35 @@ public class CameraDirector : MonoBehaviour
         currentPose = pose;
         if (moveCoroutine != null) StopCoroutine(moveCoroutine);
         return moveCoroutine = StartCoroutine(MoveRoutine(pose, duration));
+    }
+
+    /// <summary>
+    /// Tourne autour de la table jusqu'au prochain ToMenu ou ToGame
+    /// </summary>
+    public void StartOrbit()
+    {
+        currentPose = null;
+        if (moveCoroutine != null) StopCoroutine(moveCoroutine);
+        moveCoroutine = StartCoroutine(OrbitRoutine());
+    }
+
+    private IEnumerator OrbitRoutine()
+    {
+        Vector3 startPos = rig.position;
+        Quaternion startRot = rig.rotation;
+        float angle = Mathf.Atan2(startPos.y, startPos.x) * Mathf.Rad2Deg;
+
+        for (float t = 0f; ; t += Time.deltaTime)
+        {
+            float a = (angle + orbitDegreesPerSecond * t) * Mathf.Deg2Rad;
+            Vector3 pos = new Vector3(Mathf.Cos(a) * orbitRadius, Mathf.Sin(a) * orbitRadius, -orbitHeight);
+            Quaternion rot = Quaternion.LookRotation(-pos, Vector3.back);
+
+            // Arrivée progressive sur l'orbite
+            float k = Mathf.SmoothStep(0f, 1f, t / 2f);
+            rig.SetPositionAndRotation(Vector3.Lerp(startPos, pos, k), Quaternion.Slerp(startRot, rot, k));
+            yield return null;
+        }
     }
 
     private IEnumerator MoveRoutine(Transform pose, float duration)
