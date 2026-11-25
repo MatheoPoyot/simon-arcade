@@ -793,6 +793,7 @@ public class ArcadeHUD : MonoBehaviour
                 ApplyNeonLayout(root);
                 neonApplied = true;
             }
+            NeonTheme.RefreshFonts(hudCanvas != null ? hudCanvas.transform : transform);
             SetupModePreview();
             CacheCardPositions();
         }

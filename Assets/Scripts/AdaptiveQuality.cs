@@ -14,6 +14,7 @@ public class AdaptiveQuality : MonoBehaviour
     private const int LastStep = 3;
 
     private int step;
+    private bool reported;
     private float settleUntil;
     private float elapsed;
     private int frames;
@@ -27,7 +28,7 @@ public class AdaptiveQuality : MonoBehaviour
     private void Update()
     {
         // Dans l'éditeur, la cadence dépend de la fenêtre active
-        if (Application.isEditor || step == LastStep || Time.realtimeSinceStartup < settleUntil) return;
+        if (Application.isEditor || reported || Time.realtimeSinceStartup < settleUntil) return;
 
         float dt = Time.unscaledDeltaTime;
         if (dt > 0.9f) // onglet en arrière-plan (1 image/s) ou chargement
@@ -43,6 +44,12 @@ public class AdaptiveQuality : MonoBehaviour
         float fps = frames / elapsed;
         elapsed = frames = 0;
         if (fps >= minFps) return;
+        if (step == LastStep)
+        {
+            Debug.Log($"AdaptiveQuality : {fps:0} images/s au plus léger");
+            reported = true;
+            return;
+        }
 
         step++;
         Apply();

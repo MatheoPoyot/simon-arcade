@@ -72,6 +72,11 @@ public static class Simon3DSceneBuilder
         Dictionary<string, Material> materials = BuildMaterials(layout.materials);
         int rendererIndex = EnsureRenderer();
 
+        NeonTheme.ClearCache();
+        NeonSceneBaker.SaveFonts();
+        AssetDatabase.SaveAssets();
+        NeonTheme.ClearCache();
+
         AssetDatabase.DeleteAsset(TargetScene);
         AssetDatabase.CopyAsset(SourceScene, TargetScene);
         EditorSceneManager.OpenScene(TargetScene);
@@ -123,6 +128,7 @@ public static class Simon3DSceneBuilder
         BuildActors(decor, spawned, lamp, qr);
         ReplacePostFX();
         new GameObject("AdaptiveQuality").AddComponent<AdaptiveQuality>();
+        new GameObject("StaticDecorCache").AddComponent<StaticDecorCache>();
 
         EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene());
         RegisterScene();
@@ -191,6 +197,9 @@ public static class Simon3DSceneBuilder
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
             GameObjectUtility.SetStaticEditorFlags(renderer.gameObject, 0);
+            // Immobiles : dessinés une fois pour toutes (StaticDecorCache)
+            bool mobile = name.StartsWith("Bouton") || name.StartsWith("Canard") || name == "SocleRoue" || name == "CacheCode" || name == "ClapBras";
+            if (!mobile) renderer.gameObject.layer = StaticDecorCache.StaticLayer;
         }
         return instance;
     }
@@ -342,6 +351,7 @@ public static class Simon3DSceneBuilder
         importer.SaveAndReimport();
 
         var sprite = new GameObject("OmbresTable").AddComponent<SpriteRenderer>();
+        sprite.gameObject.layer = StaticDecorCache.StaticLayer;
         sprite.transform.SetParent(decor, false);
         sprite.transform.position = new Vector3(table.center.x, table.center.y, -height);
         sprite.sprite = AssetDatabase.LoadAssetAtPath<Sprite>(ShadowPath);
@@ -433,6 +443,7 @@ public static class Simon3DSceneBuilder
     {
         ArcadeHUD hud = Object.FindFirstObjectByType<ArcadeHUD>(FindObjectsInactive.Include);
         hud.hudCanvas.planeDistance = 2f;
+        NeonTheme.RefreshFonts(hud.hudCanvas.transform);
 
         void Place(string name, float scale, Vector2 position)
         {

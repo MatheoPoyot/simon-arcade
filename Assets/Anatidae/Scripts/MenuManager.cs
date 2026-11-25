@@ -32,7 +32,7 @@ public class MenuManager : MonoBehaviour
         }
 
         if (Input.GetButton("Coin"))
-            heldQuitTimer += Time.deltaTime;
+            heldQuitTimer += Time.unscaledDeltaTime;
         else
             heldQuitTimer = 0f;
 
@@ -40,7 +40,7 @@ public class MenuManager : MonoBehaviour
             Mathf.Abs(Input.GetAxisRaw("P2_Horizontal")) > 0.5f || Mathf.Abs(Input.GetAxisRaw("P2_Vertical")) > 0.5f || Input.GetButton("P2_Start") || Input.GetButton("P2_B1") || Input.GetButton("P2_B2") || Input.GetButton("P2_B3") || Input.GetButton("P2_B4") || Input.GetButton("P2_B5") || Input.GetButton("P2_B6"))
             afkTimer = 0f;
         else
-            afkTimer += Time.deltaTime;
+            afkTimer += Time.unscaledDeltaTime;
 
         if (heldQuitTimer != 0 || afkTimer - AfkTime + 6f > 0f) {
             quitText.gameObject.SetActive(true);

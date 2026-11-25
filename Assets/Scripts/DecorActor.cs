@@ -128,5 +128,6 @@ public class DecorActor : MonoBehaviour
     {
         lampLight.intensity = lampIntensity * level;
         SetEmission(lampRenderer, bulbIndex, bulbColor * level);
+        StaticDecorCache.MarkDirty();
     }
 }

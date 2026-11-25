@@ -25,8 +25,7 @@ public static class NeonSceneBaker
         }
 
         NeonTheme.ClearCache();
-        SaveFont(NeonTheme.DisplayFontFile);
-        SaveFont(NeonTheme.BodyFontFile);
+        SaveFonts();
         SaveSprite(NeonTheme.PanelFillName, () => NeonTheme.BuildPanelSprite(false));
         SaveSprite(NeonTheme.PanelFrameName, () => NeonTheme.BuildPanelSprite(true));
         SaveSprite(NeonTheme.BarName, NeonTheme.BuildBarSprite);
@@ -62,6 +61,13 @@ public static class NeonSceneBaker
     {
         if (Object.FindFirstObjectByType<T>(FindObjectsInactive.Include) == null)
             new GameObject(objectName).AddComponent<T>();
+    }
+
+    /// <summary>Enregistre les polices du thème si elles ne le sont pas déjà</summary>
+    public static void SaveFonts()
+    {
+        SaveFont(NeonTheme.DisplayFontFile);
+        SaveFont(NeonTheme.BodyFontFile);
     }
 
     private static void SaveFont(string fileName)

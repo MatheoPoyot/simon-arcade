@@ -5,8 +5,9 @@
     <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, user-scalable=no">
     <title>{{{ PRODUCT_NAME }}}</title>
     <style>
+      @font-face { font-family: Fredoka; src: url(fredoka.woff2) format("woff2"); font-weight: 600; }
       html, body { height: 100%; margin: 0; background: #000; overflow: hidden; }
-      body { display: flex; align-items: center; justify-content: center; font-family: Arial, sans-serif; color: #fff; }
+      body { display: flex; align-items: center; justify-content: center; font-family: Fredoka, Arial, sans-serif; color: #fff; }
       /* Rendu toujours en 1920 x 1080, mis à l'échelle de la fenêtre sans déformation */
       #unity-canvas { width: min(100vw, 177.78vh); height: min(100vh, 56.25vw); display: block; outline: none; background: #000; }
       #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box; text-align: center; background: #000; }
@@ -30,6 +31,28 @@
       var loading = document.getElementById("loading");
       var fill = document.getElementById("fill");
       var message = document.getElementById("message");
+
+      // Bouton blanc de la borne (bouton 8) : lu ici et non par Unity, pour marcher aussi pendant
+      // le chargement ou si le jeu est figé. Maintenu 1 s, il ramène au menu de la borne.
+      var WHITE_BUTTON = 8, HOLD_MS = 1000, whiteSince = 0, leaving = false, seen = {};
+      setInterval(function () {
+        var held = false;
+        Array.prototype.forEach.call(navigator.getGamepads(), function (pad) {
+          if (!pad) return;
+          pad.buttons.forEach(function (button, i) {
+            if (!button.pressed) return;
+            if (i === WHITE_BUTTON) held = true;
+            var name = "Manette " + pad.index + " : bouton " + i;
+            if (!seen[name]) { seen[name] = true; console.log(name); }
+          });
+        });
+        if (!held) { whiteSince = 0; return; }
+        whiteSince = whiteSince || performance.now();
+        if (!leaving && performance.now() - whiteSince >= HOLD_MS) {
+          leaving = true;
+          window.location.href = "http://localhost:3000";
+        }
+      }, 50);
 
       function showError(text) {
         message.textContent = text;

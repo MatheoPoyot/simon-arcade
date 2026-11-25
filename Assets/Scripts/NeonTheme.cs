@@ -6,7 +6,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// Thème néon vectoriel de l'interface, appliqué au lancement :
-/// - Polices Audiowide (titres, chiffres) et Rajdhani (textes) chargées depuis Resources
+/// - Police Fredoka (titres et chiffres en SemiBold, textes en Medium) chargée depuis Resources
 /// - Panneaux à coins coupés : fond sombre translucide + liseré néon (sprites générés, 9-slice)
 /// - Bandeau supérieur avec ligne lumineuse
 /// La lueur des textes vient du bloom de NeonPostFX (textes clairs au-dessus du seuil).
@@ -20,7 +20,7 @@ public static class NeonTheme
     public static readonly Color Gold = new Color(1f, 0.85f, 0.15f);
     public static readonly Color PanelFill = new Color(0.01f, 0.015f, 0.04f, 0.94f);
 
-    // Textes courants (police Rajdhani) ; tous les autres utilisent Audiowide
+    // Textes courants (Fredoka Medium) ; tous les autres utilisent Fredoka SemiBold
     private static readonly HashSet<string> BodyTextNames = new HashSet<string>
     {
         "ModeDescription", "NavHint", "ControlsHelp", "Subtitle", "ReplayPrompt"
@@ -35,8 +35,8 @@ public static class NeonTheme
     public static TMP_FontAsset DisplayFont => displayFont != null ? displayFont : (displayFont = LoadFont(DisplayFontFile));
     public static TMP_FontAsset BodyFont => bodyFont != null ? bodyFont : (bodyFont = LoadFont(BodyFontFile));
 
-    public const string DisplayFontFile = "Audiowide-Regular";
-    public const string BodyFontFile = "Rajdhani-SemiBold";
+    public const string DisplayFontFile = "Fredoka-SemiBold";
+    public const string BodyFontFile = "Fredoka-Medium";
     public const string PanelFillName = "NeonPanelFill";
     public const string PanelFrameName = "NeonPanelFrame";
     public const string BarName = "NeonBar";
@@ -113,6 +113,22 @@ public static class NeonTheme
         text.fontSizeMax = size;
         text.fontSizeMin = Mathf.Max(10f, size * 0.55f);
         if (display) text.characterSpacing = Mathf.Max(text.characterSpacing, 3f);
+    }
+
+    /// <summary>
+    /// Interface déjà mise au style et enregistrée dans la scène : remplace seulement les anciennes polices du thème
+    /// </summary>
+    public static void RefreshFonts(Transform root)
+    {
+        foreach (TMP_Text text in root.GetComponentsInChildren<TMP_Text>(true))
+        {
+            if (text.font == null) continue;
+            TMP_FontAsset font = text.font.name.StartsWith("Audiowide") ? DisplayFont
+                : text.font.name.StartsWith("Rajdhani") ? BodyFont : null;
+            if (font == null) continue;
+            text.font = font;
+            text.fontSharedMaterial = font.material;
+        }
     }
 
     private static void StylePanel(Image image)
