@@ -121,6 +121,7 @@ public static class Simon3DSceneBuilder
         RectTransform qr = LayoutMenu();
         BuildActors(decor, spawned, lamp, qr);
         ReplacePostFX();
+        new GameObject("AdaptiveResolution").AddComponent<AdaptiveResolution>();
 
         EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene());
         RegisterScene();
@@ -164,6 +165,16 @@ public static class Simon3DSceneBuilder
             m.SetFloat("_Smoothness", 1f - data.roughness);
             m.SetFloat("_Metallic", data.metallic);
 
+            // Matières mates : éclairage simple, bien moins coûteux (la table couvre presque tout l'écran)
+            bool matte = data.roughness >= 0.5f && data.metallic < 0.1f && data.emission <= 0f;
+            m.shader = Shader.Find(matte ? "Universal Render Pipeline/Simple Lit" : "Universal Render Pipeline/Lit");
+            if (matte)
+            {
+                m.SetFloat("_SpecularHighlights", 0f);
+                m.DisableKeyword("_SPECULAR_COLOR");
+                m.DisableKeyword("_SPECGLOSSMAP");
+            }
+
             if (pad || data.emission > 0f)
             {
                 m.EnableKeyword("_EMISSION");
@@ -184,6 +195,9 @@ public static class Simon3DSceneBuilder
         foreach (Renderer renderer in instance.GetComponentsInChildren<Renderer>())
         {
             renderer.sharedMaterials = renderer.sharedMaterials.Select(m => materials[m.name]).ToArray();
+            // Objets plats : leur ombre ne se voit pas
+            if (name == "Table" || name == "CacheCode" || name == "PostIt" || name == "Nuancier" || name.StartsWith("Bouton"))
+                renderer.shadowCastingMode = ShadowCastingMode.Off;
             GameObjectUtility.SetStaticEditorFlags(renderer.gameObject, 0);
         }
         return instance;
@@ -225,6 +239,8 @@ public static class Simon3DSceneBuilder
         // Ombres : sans effet sur la version 2D, qui n'en a pas
         pipeline.FindProperty("m_ShadowDistance").floatValue = 34f;
         pipeline.FindProperty("m_SoftShadowsSupported").boolValue = true;
+        pipeline.FindProperty("m_MainLightShadowmapResolution").intValue = 1024;
+        pipeline.FindProperty("m_SoftShadowQuality").intValue = (int)SoftShadowQuality.Low;
         pipeline.ApplyModifiedProperties();
 
         SerializedProperty list = pipeline.FindProperty("m_RendererDataList");
@@ -295,8 +311,7 @@ public static class Simon3DSceneBuilder
 
         UniversalAdditionalCameraData data = cam.GetUniversalAdditionalCameraData();
         data.SetRenderer(rendererIndex);
-        data.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
-        data.antialiasingQuality = AntialiasingQuality.Medium;
+        data.antialiasing = AntialiasingMode.FastApproximateAntialiasing;
         data.renderShadows = true;
 
         Transform rig = new GameObject("CameraRig").transform;
@@ -334,6 +349,8 @@ public static class Simon3DSceneBuilder
         fx.FindProperty("bloomThreshold").floatValue = 1.05f;
         fx.FindProperty("bloomIntensity").floatValue = 0.9f;
         fx.FindProperty("vignetteIntensity").floatValue = 0.3f;
+        fx.FindProperty("bloomDownscale").enumValueIndex = (int)BloomDownscaleMode.Quarter;
+        fx.FindProperty("bloomIterations").intValue = 4;
         fx.ApplyModifiedPropertiesWithoutUndo();
     }
 
@@ -385,8 +402,8 @@ public static class Simon3DSceneBuilder
         // Voile du menu allégé pour laisser voir la table
         foreach (UnityEngine.UI.Image veil in hud.modeMenuPanel.GetComponentsInChildren<UnityEngine.UI.Image>(true))
         {
-            bool fullscreen = veil.rectTransform.rect.width >= 1900f && veil.rectTransform.rect.height >= 1000f;
-            if (fullscreen) veil.color = new Color(veil.color.r, veil.color.g, veil.color.b, 0.12f);
+            // Par son nom : sa taille n'est pas connue quand la scène est construite sans écran
+            if (veil.name == "Backdrop") veil.color = new Color(veil.color.r, veil.color.g, veil.color.b, 0.12f);
         }
 
         return BuildQrBlock(hud);
