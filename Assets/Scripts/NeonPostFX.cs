@@ -21,8 +21,6 @@ public class NeonPostFX : MonoBehaviour
     [SerializeField] private float bloomIntensity = 1.6f;
     [SerializeField] private float bloomScatter = 0.72f;
 
-    [SerializeField] private BloomDownscaleMode bloomDownscale = BloomDownscaleMode.Half;
-    [SerializeField] private int bloomIterations = 6;
 
     [Header("Vignette")]
     [SerializeField] private float vignetteIntensity = 0.38f;
@@ -84,8 +82,6 @@ public class NeonPostFX : MonoBehaviour
         bloom.intensity.Override(bloomIntensity);
         bloom.scatter.Override(bloomScatter);
         bloom.highQualityFiltering.Override(false);
-        bloom.downscale.Override(bloomDownscale);
-        bloom.maxIterations.Override(bloomIterations);
 
         Vignette vignette = profile.Add<Vignette>(true);
         vignette.intensity.Override(vignetteIntensity);
@@ -127,6 +123,16 @@ public class NeonPostFX : MonoBehaviour
         chromatic.intensity.value = 0f;
         lens.intensity.value = 0f;
         kickCoroutine = null;
+    }
+
+    /// <summary>
+    /// Halo calculé en quart de résolution : moins coûteux, à peine plus diffus
+    /// </summary>
+    public void UseLightBloom()
+    {
+        if (bloom == null) return;
+        bloom.downscale.Override(BloomDownscaleMode.Quarter);
+        bloom.maxIterations.Override(4);
     }
 
     /// <summary>

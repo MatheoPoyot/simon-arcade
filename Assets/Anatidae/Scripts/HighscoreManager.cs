@@ -46,6 +46,7 @@ namespace Anatidae {
                 // Sans rechargement de domaine, l'état survit à l'arrêt du mode Play pendant une saisie
                 IsHighscoreInputScreenShown = false;
                 PlayerName = null;
+                NeonAnatidaeStyle.Apply(transform);
             }
             else{
                 Destroy(gameObject);

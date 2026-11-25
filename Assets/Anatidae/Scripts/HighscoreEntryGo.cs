@@ -13,14 +13,16 @@ namespace Anatidae {
 
         public void SetData(HighscoreManager.HighscoreEntry entry)
         {
+            NeonAnatidaeStyle.StyleText(nameText.transform, NeonTheme.Cyan);
+            NeonAnatidaeStyle.StyleText(scoreText.transform, Color.white);
             nameText.text = entry.name;
             scoreText.text = entry.score.ToString();
         }
 
         public void SetScale(float scale)
         {
-            nameText.fontSize = (int)(nameText.fontSize * scale);
-            scoreText.fontSize = (int)(scoreText.fontSize * scale);
+            nameText.fontSizeMax *= scale;
+            scoreText.fontSizeMax *= scale;
         }
     }
 }

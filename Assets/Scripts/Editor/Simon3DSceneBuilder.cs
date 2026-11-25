@@ -23,6 +23,7 @@ public static class Simon3DSceneBuilder
     private const string ModelFolder = "Assets/Models/Simon3D";
     private const string RendererPath = "Assets/Settings/Renderer3D.asset";
     private const string QrPath = "Assets/Resources/SimonArcade/UI/qr-live.png";
+    private const string ShadowPath = ModelFolder + "/OmbresTable.png";
     private const string PipelinePath = "Assets/Settings/UniversalRP.asset";
 
     // Les FBX de Blender arrivent en (-x, z, -y) : ramène le dessus de la table vers -Z
@@ -121,7 +122,7 @@ public static class Simon3DSceneBuilder
         RectTransform qr = LayoutMenu();
         BuildActors(decor, spawned, lamp, qr);
         ReplacePostFX();
-        new GameObject("AdaptiveResolution").AddComponent<AdaptiveResolution>();
+        new GameObject("AdaptiveQuality").AddComponent<AdaptiveQuality>();
 
         EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene());
         RegisterScene();
@@ -165,16 +166,7 @@ public static class Simon3DSceneBuilder
             m.SetFloat("_Smoothness", 1f - data.roughness);
             m.SetFloat("_Metallic", data.metallic);
 
-            // Matières mates : éclairage simple, bien moins coûteux (la table couvre presque tout l'écran)
-            bool matte = data.roughness >= 0.5f && data.metallic < 0.1f && data.emission <= 0f;
-            m.shader = Shader.Find(matte ? "Universal Render Pipeline/Simple Lit" : "Universal Render Pipeline/Lit");
-            if (matte)
-            {
-                m.SetFloat("_SpecularHighlights", 0f);
-                m.DisableKeyword("_SPECULAR_COLOR");
-                m.DisableKeyword("_SPECGLOSSMAP");
-            }
-
+            m.shader = Shader.Find("Universal Render Pipeline/Lit");
             if (pad || data.emission > 0f)
             {
                 m.EnableKeyword("_EMISSION");
@@ -195,9 +187,9 @@ public static class Simon3DSceneBuilder
         foreach (Renderer renderer in instance.GetComponentsInChildren<Renderer>())
         {
             renderer.sharedMaterials = renderer.sharedMaterials.Select(m => materials[m.name]).ToArray();
-            // Objets plats : leur ombre ne se voit pas
-            if (name == "Table" || name == "CacheCode" || name == "PostIt" || name == "Nuancier" || name.StartsWith("Bouton"))
-                renderer.shadowCastingMode = ShadowCastingMode.Off;
+            // Les ombres sont précalculées (BakeTableShadows)
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
             GameObjectUtility.SetStaticEditorFlags(renderer.gameObject, 0);
         }
         return instance;
@@ -236,13 +228,6 @@ public static class Simon3DSceneBuilder
         }
 
         var pipeline = new SerializedObject(AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(PipelinePath));
-        // Ombres : sans effet sur la version 2D, qui n'en a pas
-        pipeline.FindProperty("m_ShadowDistance").floatValue = 34f;
-        pipeline.FindProperty("m_SoftShadowsSupported").boolValue = true;
-        pipeline.FindProperty("m_MainLightShadowmapResolution").intValue = 1024;
-        pipeline.FindProperty("m_SoftShadowQuality").intValue = (int)SoftShadowQuality.Low;
-        pipeline.ApplyModifiedProperties();
-
         SerializedProperty list = pipeline.FindProperty("m_RendererDataList");
         for (int i = 0; i < list.arraySize; i++)
             if (list.GetArrayElementAtIndex(i).objectReferenceValue == data) return i;
@@ -280,12 +265,98 @@ public static class Simon3DSceneBuilder
 
         Light key = AddLight("Lumiere", LightType.Directional, ToUnity(-9f, -6f, 13f), new Color(1f, 0.9f, 0.78f), 1.15f, decor);
         key.transform.rotation = Quaternion.LookRotation(-key.transform.position, Vector3.up);
-        key.shadows = LightShadows.Soft;
-        key.shadowStrength = 0.75f;
+        BakeTableShadows(decor, -key.transform.forward);
 
         Light lamp = AddLight("LumiereLampe", LightType.Point, ToUnity(-8.9f, .3f, 3.2f), new Color(1f, 0.62f, 0.3f), 14f, decor);
         lamp.range = 9f;
         return lamp;
+    }
+
+    /// <summary>
+    /// Ombres de la lumière principale, calculées une fois pour toutes dans une texture posée sur la table :
+    /// le décor ne bouge presque pas, et la borne n'a pas à les recalculer à chaque image.
+    /// </summary>
+    private static void BakeTableShadows(Transform decor, Vector3 toLight)
+    {
+        const int width = 1024;
+        const int samples = 16;
+        const float penumbra = 0.035f;
+        // Au-dessus des veines du bois, sous les objets
+        const float height = 0.03f;
+
+        var casters = new List<MeshCollider>();
+        Bounds table = default;
+        foreach (MeshFilter filter in decor.GetComponentsInChildren<MeshFilter>())
+        {
+            if (HasAncestor(filter.transform, "Table"))
+            {
+                table = filter.GetComponent<Renderer>().bounds;
+                continue;
+            }
+            if (HasAncestor(filter.transform, "CacheCode")) continue;
+            var collider = filter.gameObject.AddComponent<MeshCollider>();
+            collider.sharedMesh = filter.sharedMesh;
+            casters.Add(collider);
+        }
+        Physics.SyncTransforms();
+        PhysicsScene physics = decor.gameObject.scene.GetPhysicsScene();
+
+        int rows = Mathf.RoundToInt(width * table.size.y / table.size.x);
+        Vector3 side = Vector3.Cross(toLight, Vector3.up).normalized;
+        Vector3 up = Vector3.Cross(side, toLight);
+        var pixels = new Color32[width * rows];
+        var random = new System.Random(1);
+
+        for (int y = 0; y < rows; y++)
+        for (int x = 0; x < width; x++)
+        {
+            var origin = new Vector3(
+                table.min.x + table.size.x * (x + 0.5f) / width,
+                table.min.y + table.size.y * (y + 0.5f) / rows, -height);
+            int hits = 0;
+            for (int s = 0; s < samples; s++)
+            {
+                float a = (s + (float)random.NextDouble()) / samples * 2f * Mathf.PI * 5f;
+                float r = penumbra * Mathf.Sqrt((s + 0.5f) / samples);
+                Vector3 direction = (toLight + side * (Mathf.Cos(a) * r) + up * (Mathf.Sin(a) * r)).normalized;
+                // Depuis la lumière : un rayon ne détecte pas les faces vues de dos
+                if (physics.Raycast(origin + direction * 30f, -direction, 30f)) hits++;
+            }
+            pixels[y * width + x] = new Color32(255, 255, 255, (byte)(255 * hits / samples));
+        }
+        foreach (MeshCollider collider in casters) Object.DestroyImmediate(collider);
+
+        var texture = new Texture2D(width, rows, TextureFormat.RGBA32, false);
+        texture.SetPixels32(pixels);
+        File.WriteAllBytes(ShadowPath, texture.EncodeToPNG());
+        Object.DestroyImmediate(texture);
+        AssetDatabase.ImportAsset(ShadowPath);
+        var importer = (TextureImporter)AssetImporter.GetAtPath(ShadowPath);
+        importer.textureType = TextureImporterType.Sprite;
+        importer.spriteImportMode = SpriteImportMode.Single;
+        importer.spritePixelsPerUnit = 100f;
+        importer.mipmapEnabled = true;
+        importer.alphaIsTransparency = true;
+        importer.textureCompression = TextureImporterCompression.Uncompressed;
+        importer.maxTextureSize = 1024;
+        importer.SaveAndReimport();
+
+        var sprite = new GameObject("OmbresTable").AddComponent<SpriteRenderer>();
+        sprite.transform.SetParent(decor, false);
+        sprite.transform.position = new Vector3(table.center.x, table.center.y, -height);
+        sprite.sprite = AssetDatabase.LoadAssetAtPath<Sprite>(ShadowPath);
+        Vector2 size = sprite.sprite.bounds.size;
+        sprite.transform.localScale = new Vector3(table.size.x / size.x, table.size.y / size.y, 1f);
+        sprite.sharedMaterial = AssetDatabase.GetBuiltinExtraResource<Material>("Sprites-Default.mat");
+        sprite.color = new Color(0.02f, 0.015f, 0.03f, 0.6f);
+        sprite.sortingOrder = -200;
+    }
+
+    private static bool HasAncestor(Transform t, string name)
+    {
+        for (; t != null; t = t.parent)
+            if (t.name == name) return true;
+        return false;
     }
 
     private static Light AddLight(string name, LightType type, Vector3 position, Color color, float intensity, Transform parent)
@@ -311,8 +382,9 @@ public static class Simon3DSceneBuilder
 
         UniversalAdditionalCameraData data = cam.GetUniversalAdditionalCameraData();
         data.SetRenderer(rendererIndex);
-        data.antialiasing = AntialiasingMode.FastApproximateAntialiasing;
-        data.renderShadows = true;
+        data.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+        data.antialiasingQuality = AntialiasingQuality.Medium;
+        data.renderShadows = false;
 
         Transform rig = new GameObject("CameraRig").transform;
         cam.transform.SetParent(rig, false);
@@ -349,8 +421,6 @@ public static class Simon3DSceneBuilder
         fx.FindProperty("bloomThreshold").floatValue = 1.05f;
         fx.FindProperty("bloomIntensity").floatValue = 0.9f;
         fx.FindProperty("vignetteIntensity").floatValue = 0.3f;
-        fx.FindProperty("bloomDownscale").enumValueIndex = (int)BloomDownscaleMode.Quarter;
-        fx.FindProperty("bloomIterations").intValue = 4;
         fx.ApplyModifiedPropertiesWithoutUndo();
     }
 

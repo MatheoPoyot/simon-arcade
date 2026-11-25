@@ -16,6 +16,8 @@ namespace Anatidae {
         [SerializeField] TMP_Text scoreText;
         [SerializeField] TMP_Text inputName;
         Animator animator;
+        CanvasGroup panelGroup;
+        UnityEngine.UI.Image panelImage;
         char[] alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789♥_  ".ToCharArray();
         char[] playerName = new char[3];
         private int carousselLetterIndex = 0;
@@ -24,9 +26,22 @@ namespace Anatidae {
         private bool submitted = false;
         private int highscore = 0;
 
+        // Lettres déjà choisies, puis un tiret par lettre manquante (celui à remplir est plus lumineux)
+        string FormatName()
+        {
+            var text = new System.Text.StringBuilder();
+            for (int i = 0; i < playerName.Length; i++)
+            {
+                if (i > 0) text.Append(' ');
+                if (i < nameLetterIndex) text.Append(playerName[i]);
+                else text.Append(i == nameLetterIndex ? "<color=#FFD926>_</color>" : "<color=#FFFFFF55>_</color>");
+            }
+            return text.ToString();
+        }
+
         void Start()
         {
-            inputName.text = new string(playerName);
+            inputName.text = FormatName();
             animator = GetComponent<Animator>();
         }
 
@@ -39,9 +54,13 @@ namespace Anatidae {
             carousselLetterIndex = 0;
             blockInput = false;
             submitted = false;
-            inputName.text = new string(playerName);
+            inputName.text = FormatName();
             this.highscore = highscore;
-            scoreText.text = highscore.ToString();
+            scoreText.text = highscore.ToString("D6");
+            // Le cadre et les lettres suivent le fondu du panneau, animé par Anatidae
+            Transform panel = transform.Find("Panel");
+            panelGroup = panel.GetComponent<CanvasGroup>();
+            panelImage = panel.GetComponent<UnityEngine.UI.Image>();
         }
 
         public void FadeoutHighscoreInput()
@@ -59,6 +78,11 @@ namespace Anatidae {
         bool neutralInput;
         bool inputLeft;
         bool inputRight;
+
+        void LateUpdate()
+        {
+            if (panelGroup != null) panelGroup.alpha = panelImage.color.a;
+        }
 
         void Update()
         {
@@ -112,7 +136,7 @@ namespace Anatidae {
                     if (nameLetterIndex == 0) return;
                     nameLetterIndex -= 1;
                     playerName[nameLetterIndex] = '\0';
-                    inputName.text = new string(playerName);
+                    inputName.text = FormatName();
                     blockInput = false;
                     return;
                 }
@@ -129,7 +153,7 @@ namespace Anatidae {
                     }
                 }
 
-                inputName.text = new string(playerName);
+                inputName.text = FormatName();
             }
         }
 

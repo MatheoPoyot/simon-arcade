@@ -1,0 +1,663 @@
+fileFormatVersion: 2
+guid: bc7d4d1e8c473a14cad05727860f34fd
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: -2495940006723590461
+    second: OmbresTable_0
+  - first:
+      213: -2639596595995420487
+    second: OmbresTable_1
+  - first:
+      213: 1063274579721837976
+    second: OmbresTable_2
+  - first:
+      213: -6280348967153606919
+    second: OmbresTable_3
+  - first:
+      213: -5924090390759959228
+    second: OmbresTable_4
+  - first:
+      213: 1448802373386071988
+    second: OmbresTable_5
+  - first:
+      213: 721090698432340538
+    second: OmbresTable_6
+  - first:
+      213: 2423041951898195738
+    second: OmbresTable_7
+  - first:
+      213: -7932046021528162591
+    second: OmbresTable_8
+  - first:
+      213: -1604014527506042492
+    second: OmbresTable_9
+  - first:
+      213: 3100664825762682885
+    second: OmbresTable_10
+  - first:
+      213: -4188788142685454268
+    second: OmbresTable_11
+  - first:
+      213: -2543996912939268461
+    second: OmbresTable_12
+  - first:
+      213: 3455555967575036570
+    second: OmbresTable_13
+  - first:
+      213: 3299336467028194232
+    second: OmbresTable_14
+  - first:
+      213: -7162010115371599766
+    second: OmbresTable_15
+  - first:
+      213: 6318373590801528157
+    second: OmbresTable_16
+  - first:
+      213: 3628393421817802436
+    second: OmbresTable_17
+  - first:
+      213: 8640490410103841449
+    second: OmbresTable_18
+  - first:
+      213: -7617700482078858059
+    second: OmbresTable_19
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 1
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 1
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 1024
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Android
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: WebGL
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: OmbresTable_0
+      rect:
+        serializedVersion: 2
+        x: 46
+        y: 474
+        width: 160
+        height: 171
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3c6ed86b9c3ac5dd0800000000000000
+      internalID: -2495940006723590461
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: OmbresTable_1
+      rect:
+        serializedVersion: 2
+        x: 375
+        y: 557
+        width: 290
+        height: 151
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 9b8dc5191e44e5bd0800000000000000
+      internalID: -2639596595995420487
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: OmbresTable_2
+      rect:
+        serializedVersion: 2
+        x: 840
+        y: 487
+        width: 184
+        height: 151
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 89dd507c89281ce00800000000000000
+      internalID: 1063274579721837976
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: OmbresTable_3
+      rect:
+        serializedVersion: 2
+        x: 23
+        y: 292
+        width: 345
+        height: 192
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 9fe515b93e7b7d8a0800000000000000
+      internalID: -6280348967153606919
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: OmbresTable_4
+      rect:
+        serializedVersion: 2
+        x: 185
+        y: 174
+        width: 155
+        height: 135
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 44592714d2769cda0800000000000000
+      internalID: -5924090390759959228
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: OmbresTable_5
+      rect:
+        serializedVersion: 2
+        x: 377
+        y: 188
+        width: 283
+        height: 281
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4bf6b6f151e2b1410800000000000000
+      internalID: 1448802373386071988
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: OmbresTable_6
+      rect:
+        serializedVersion: 2
+        x: 867
+        y: 261
+        width: 148
+        height: 152
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a32e5e27b24d10a00800000000000000
+      internalID: 721090698432340538
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: OmbresTable_7
+      rect:
+        serializedVersion: 2
+        x: 10
+        y: 1
+        width: 232
+        height: 159
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a17d2c241df50a120800000000000000
+      internalID: 2423041951898195738
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: OmbresTable_8
+      rect:
+        serializedVersion: 2
+        x: 411
+        y: 19
+        width: 218
+        height: 142
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 1ee63c05b26bbe190800000000000000
+      internalID: -7932046021528162591
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: OmbresTable_9
+      rect:
+        serializedVersion: 2
+        x: 695
+        y: 125
+        width: 207
+        height: 157
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 481bf6129456db9e0800000000000000
+      internalID: -1604014527506042492
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: OmbresTable_10
+      rect:
+        serializedVersion: 2
+        x: 801
+        y: 120
+        width: 7
+        height: 7
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 50812232b36c70b20800000000000000
+      internalID: 3100664825762682885
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: OmbresTable_11
+      rect:
+        serializedVersion: 2
+        x: 834
+        y: 118
+        width: 7
+        height: 7
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4408ddb906f6ed5c0800000000000000
+      internalID: -4188788142685454268
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: OmbresTable_12
+      rect:
+        serializedVersion: 2
+        x: 836
+        y: 124
+        width: 7
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 396809e4948e1bcd0800000000000000
+      internalID: -2543996912939268461
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: OmbresTable_13
+      rect:
+        serializedVersion: 2
+        x: 876
+        y: 123
+        width: 91
+        height: 72
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a929acc18d994ff20800000000000000
+      internalID: 3455555967575036570
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: OmbresTable_14
+      rect:
+        serializedVersion: 2
+        x: 805
+        y: 116
+        width: 6
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 8b335bf390999cd20800000000000000
+      internalID: 3299336467028194232
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: OmbresTable_15
+      rect:
+        serializedVersion: 2
+        x: 810
+        y: 112
+        width: 7
+        height: 7
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a68758bfebd6b9c90800000000000000
+      internalID: -7162010115371599766
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: OmbresTable_16
+      rect:
+        serializedVersion: 2
+        x: 817
+        y: 111
+        width: 7
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d553fedfd4f5fa750800000000000000
+      internalID: 6318373590801528157
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: OmbresTable_17
+      rect:
+        serializedVersion: 2
+        x: 823
+        y: 112
+        width: 7
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4ce60d4d794aa5230800000000000000
+      internalID: 3628393421817802436
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: OmbresTable_18
+      rect:
+        serializedVersion: 2
+        x: 829
+        y: 114
+        width: 7
+        height: 7
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 9a2a86baf3039e770800000000000000
+      internalID: 8640490410103841449
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: OmbresTable_19
+      rect:
+        serializedVersion: 2
+        x: 838
+        y: 23
+        width: 170
+        height: 99
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 5b42e5895cd784690800000000000000
+      internalID: -7617700482078858059
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 5e97eb03825dee720800000000000000
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      OmbresTable_0: -2495940006723590461
+      OmbresTable_1: -2639596595995420487
+      OmbresTable_10: 3100664825762682885
+      OmbresTable_11: -4188788142685454268
+      OmbresTable_12: -2543996912939268461
+      OmbresTable_13: 3455555967575036570
+      OmbresTable_14: 3299336467028194232
+      OmbresTable_15: -7162010115371599766
+      OmbresTable_16: 6318373590801528157
+      OmbresTable_17: 3628393421817802436
+      OmbresTable_18: 8640490410103841449
+      OmbresTable_19: -7617700482078858059
+      OmbresTable_2: 1063274579721837976
+      OmbresTable_3: -6280348967153606919
+      OmbresTable_4: -5924090390759959228
+      OmbresTable_5: 1448802373386071988
+      OmbresTable_6: 721090698432340538
+      OmbresTable_7: 2423041951898195738
+      OmbresTable_8: -7932046021528162591
+      OmbresTable_9: -1604014527506042492
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

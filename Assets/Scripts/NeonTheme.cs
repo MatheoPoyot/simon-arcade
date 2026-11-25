@@ -147,6 +147,29 @@ public static class NeonTheme
         }
     }
 
+    /// <summary>Carte à coins coupés : fond sombre et liseré néon</summary>
+    public static void StyleCard(Image image, Color frameColor)
+    {
+        SetSliced(image, PanelFillSprite);
+        image.color = PanelFill;
+
+        Image frame = new GameObject("NeonFrame", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+        frame.transform.SetParent(image.transform, false);
+        frame.transform.SetAsFirstSibling();
+        frame.rectTransform.anchorMin = Vector2.zero;
+        frame.rectTransform.anchorMax = Vector2.one;
+        frame.rectTransform.offsetMin = frame.rectTransform.offsetMax = Vector2.zero;
+        StyleFrame(frame, frameColor);
+    }
+
+    /// <summary>Liseré néon seul</summary>
+    public static void StyleFrame(Image image, Color color)
+    {
+        SetSliced(image, PanelFrameSprite);
+        image.color = color;
+        image.raycastTarget = false;
+    }
+
     private static void SetSliced(Image image, Sprite sprite)
     {
         image.sprite = sprite;
