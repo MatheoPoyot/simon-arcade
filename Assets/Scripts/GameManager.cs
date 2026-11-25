@@ -67,17 +67,6 @@ public static class GameModeInfo
         _ => "MÉMOIRE DE POISSON ROUGE"
     };
 
-    public static string GetSlug(GameMode mode) => mode switch
-    {
-        GameMode.ArcadeEvolution => "simon-arcade",
-        GameMode.TurboBPM => "simon-arcade-turbo",
-        GameMode.ContinuousRotate => "simon-arcade-rotate",
-        GameMode.ContinuousSwap => "simon-arcade-swap",
-        GameMode.PureClassic => "simon-arcade-classic",
-        GameMode.ClassicDuo => "simon-arcade-duo",
-        _ => "simon-arcade"
-    };
-
     public static Color GetColor(GameMode mode) => mode switch
     {
         GameMode.ArcadeEvolution => new Color(0f, 0.9f, 1f),
@@ -199,7 +188,7 @@ public class GameManager : MonoBehaviour
     private void Start()
     {
         // Initialisation de l'API Anatidae pour le mode principal par défaut
-        SyncAnatidaeModeSlug(activeMode);
+        RefreshAnatidaeHighscores();
 
         if (arcadeLink != null)
             arcadeLink.OnSabotage += HandleSabotageReceived;
@@ -298,9 +287,8 @@ public class GameManager : MonoBehaviour
         }
     }
 
-    private void SyncAnatidaeModeSlug(GameMode mode)
+    private void RefreshAnatidaeHighscores()
     {
-        Anatidae.HighscoreManager.GameName = GameModeInfo.GetSlug(mode);
         StartCoroutine(Anatidae.HighscoreManager.FetchHighscores());
     }
 
@@ -483,7 +471,7 @@ public class GameManager : MonoBehaviour
         if (ArcadeAudioSynthesizer.Instance != null)
             ArcadeAudioSynthesizer.Instance.PlayMenuSelect();
 
-        SyncAnatidaeModeSlug(activeMode);
+        RefreshAnatidaeHighscores();
 
         if (ArcadeHUD.Instance != null)
             ArcadeHUD.Instance.HideModeMenu();

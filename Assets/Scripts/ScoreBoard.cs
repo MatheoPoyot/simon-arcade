@@ -7,11 +7,11 @@ using UnityEngine.Networking;
 using Anatidae;
 
 /// <summary>
-/// Record de chaque mode, identique sur le site, la borne et dans le jeu :
-/// - Lit le record du site compagnon et les highscores Anatidae de chaque mode, et garde le plus haut
-/// - Si l'une des deux sources a un retard (site hors ligne pendant une partie...), lui renvoie le record manquant
+/// Record de chaque mode, identique sur le site et dans le jeu :
+/// - Le site fait foi pour le record de chaque mode
+/// - La borne Anatidae n'a qu'un classement, commun à tous les modes : elle reçoit le meilleur score du site s'il lui manque
 /// - Se met à jour en direct quand le site annonce un nouveau score, et toutes les 30 secondes
-/// - PlayerPrefs ne sert que de copie hors ligne : dès qu'une source répond, elle fait foi
+/// - PlayerPrefs ne sert que de copie hors ligne : dès que le site répond, il fait foi
 /// </summary>
 public class ScoreBoard : MonoBehaviour
 {
@@ -21,7 +21,7 @@ public class ScoreBoard : MonoBehaviour
     [SerializeField] private float refreshInterval = 30f;
     [SerializeField] private int requestTimeout = 5;
 
-    private const string AnatidaeApi = "http://localhost:3000/api/?game=";
+    private const string AnatidaeApi = "http://localhost:3000/api/?game=" + HighscoreManager.GameName;
 
     public struct Record
     {
@@ -86,7 +86,7 @@ public class ScoreBoard : MonoBehaviour
     public Record GetRecord(GameMode mode) => records[mode];
 
     /// <summary>
-    /// Demande une lecture des deux sources ; si une lecture est en cours, une autre suivra
+    /// Demande une lecture des records ; si une lecture est en cours, une autre suivra
     /// </summary>
     public void Refresh()
     {
@@ -125,27 +125,11 @@ public class ScoreBoard : MonoBehaviour
         SiteRecords site = null;
         yield return FetchSite(result => site = result);
 
-        var anatidae = new Dictionary<GameMode, HighscoreManager.HighscoreEntry>();
-        bool anatidaeOnline = true;
-        foreach (GameMode mode in AllModes)
+        if (site != null)
         {
-            bool reached = false;
-            yield return FetchAnatidae(mode, (ok, best) =>
-            {
-                reached = ok;
-                if (ok) anatidae[mode] = best;
-            });
-
-            // Hors de la borne, inutile d'interroger les autres modes
-            if (!reached)
-            {
-                anatidaeOnline = false;
-                break;
-            }
+            Merge(site);
+            yield return PushBestToAnatidae(site);
         }
-
-        if (site != null || anatidaeOnline)
-            Merge(site, anatidaeOnline ? anatidae : null);
 
         refreshing = false;
         if (refreshQueued)
@@ -155,38 +139,21 @@ public class ScoreBoard : MonoBehaviour
         }
     }
 
-    private void Merge(SiteRecords site, Dictionary<GameMode, HighscoreManager.HighscoreEntry> anatidae)
+    private void Merge(SiteRecords site)
     {
         bool changed = false;
 
         foreach (GameMode mode in AllModes)
         {
-            SiteRecord siteRecord = site?.records?.Find(r => r.game_mode == mode.ToString());
-            int siteScore = siteRecord != null ? siteRecord.score : 0;
-
-            int anatidaeScore = 0;
-            string anatidaeName = "";
-            if (anatidae != null && anatidae.TryGetValue(mode, out HighscoreManager.HighscoreEntry entry))
-            {
-                anatidaeScore = entry.score;
-                anatidaeName = entry.name;
-            }
-
-            int best = Mathf.Max(siteScore, anatidaeScore);
-            string holder = siteScore >= anatidaeScore ? siteRecord?.player_tag : anatidaeName;
+            SiteRecord siteRecord = site.records?.Find(r => r.game_mode == mode.ToString());
+            int best = siteRecord != null ? siteRecord.score : 0;
+            string holder = siteRecord?.player_tag ?? "";
 
             Record current = records[mode];
-            if (current.score != best || current.holder != (holder ?? ""))
+            if (current.score != best || current.holder != holder)
             {
-                SetRecord(mode, best, holder ?? "");
+                SetRecord(mode, best, holder);
                 changed = true;
-            }
-
-            // Les deux sources répondent mais diffèrent : celle en retard reçoit le record
-            if (site != null && anatidae != null)
-            {
-                if (anatidaeScore > siteScore) PushOnce($"site:{mode}:{anatidaeScore}", () => PushToSite(mode, anatidaeScore, anatidaeName));
-                else if (siteScore > anatidaeScore) PushOnce($"anatidae:{mode}:{siteScore}", () => StartCoroutine(PushToAnatidae(mode, siteScore, holder)));
             }
         }
 
@@ -204,21 +171,25 @@ public class ScoreBoard : MonoBehaviour
         PlayerPrefs.SetString($"HighScoreTag_{mode}", holder);
     }
 
-    // Un serveur qui refuserait le record ne doit pas le recevoir à chaque lecture
-    private void PushOnce(string key, Action push)
+    private IEnumerator PushBestToAnatidae(SiteRecords site)
     {
-        if (pushed.Add(key)) push();
-    }
+        SiteRecord best = null;
+        if (site.records != null)
+            foreach (SiteRecord record in site.records)
+                if (best == null || record.score > best.score) best = record;
+        if (best == null) yield break;
 
-    private void PushToSite(GameMode mode, int score, string holder)
-    {
-        if (scoreSender != null) scoreSender.SendScore(holder, score, mode);
-    }
+        bool online = false;
+        int anatidaeScore = 0;
+        yield return FetchAnatidaeBest(score => { online = true; anatidaeScore = score; });
 
-    private IEnumerator PushToAnatidae(GameMode mode, int score, string holder)
-    {
-        string json = JsonUtility.ToJson(new HighscoreManager.HighscoreEntry { name = holder, score = score });
-        using UnityWebRequest request = new UnityWebRequest(AnatidaeApi + GameModeInfo.GetSlug(mode), "POST")
+        // Un serveur qui refuserait le record ne doit pas le recevoir à chaque lecture
+        if (!online || anatidaeScore >= best.score || !pushed.Add($"{best.player_tag}:{best.score}")) yield break;
+
+        // Le site retire les « _ » des pseudos, alors qu'Anatidae exige trois caractères
+        string name = (best.player_tag ?? "").PadRight(3, '_');
+        string json = JsonUtility.ToJson(new HighscoreManager.HighscoreEntry { name = name, score = best.score });
+        using UnityWebRequest request = new UnityWebRequest(AnatidaeApi, "POST")
         {
             uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(json)) { contentType = "application/json" },
             downloadHandler = new DownloadHandlerBuffer(),
@@ -241,34 +212,29 @@ public class ScoreBoard : MonoBehaviour
         catch (ArgumentException) { /* réponse illisible : le site est considéré absent */ }
     }
 
-    private IEnumerator FetchAnatidae(GameMode mode, Action<bool, HighscoreManager.HighscoreEntry> onResult)
+    private IEnumerator FetchAnatidaeBest(Action<int> onResult)
     {
-        using UnityWebRequest request = UnityWebRequest.Get(AnatidaeApi + GameModeInfo.GetSlug(mode));
+        using UnityWebRequest request = UnityWebRequest.Get(AnatidaeApi);
         request.timeout = requestTimeout;
         yield return request.SendWebRequest();
 
-        if (request.result != UnityWebRequest.Result.Success)
-        {
-            onResult(false, default);
-            yield break;
-        }
+        if (request.result != UnityWebRequest.Result.Success) yield break;
 
-        var best = new HighscoreManager.HighscoreEntry();
+        int best = 0;
         try
         {
             var data = JsonUtility.FromJson<HighscoreManager.HighscoreData>(request.downloadHandler.text);
             if (data.highscores != null)
             {
                 foreach (HighscoreManager.HighscoreEntry entry in data.highscores)
-                    if (entry.score > best.score) best = entry;
+                    best = Mathf.Max(best, entry.score);
             }
         }
         catch (ArgumentException)
         {
-            onResult(false, default);
             yield break;
         }
 
-        onResult(true, best);
+        onResult(best);
     }
 }
