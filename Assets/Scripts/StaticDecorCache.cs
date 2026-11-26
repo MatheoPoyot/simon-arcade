@@ -49,23 +49,13 @@ public class StaticDecorCache : MonoBehaviour
         rig = cam.transform.parent;
         liveMask = cam.cullingMask & ~(1 << BackdropLayer);
 
-        texture = new RenderTexture(Screen.width, Screen.height, 24, RenderTextureFormat.RGB111110Float)
-        {
-            name = "DecorFixe",
-            antiAliasing = 4, // une seule image à calculer : on peut la lisser au mieux
-            wrapMode = TextureWrapMode.Clamp,
-            filterMode = FilterMode.Bilinear
-        };
-
         captureCamera = new GameObject("DecorCamera").AddComponent<Camera>();
         captureCamera.transform.SetParent(transform, false);
         captureCamera.CopyFrom(cam);
         captureCamera.cullingMask = 1 << StaticLayer;
-        captureCamera.targetTexture = texture;
         captureCamera.depth = cam.depth - 10;
         captureCamera.allowHDR = true;
         captureCamera.allowMSAA = true;
-        captureCamera.aspect = cam.aspect;
         captureCamera.enabled = false;
         UniversalAdditionalCameraData data = captureCamera.GetUniversalAdditionalCameraData();
         data.SetRenderer(1);
@@ -77,14 +67,38 @@ public class StaticDecorCache : MonoBehaviour
         SetCached(false);
     }
 
-    private void BuildBackdrop()
+    /// <summary>Image et plan à la taille de l'écran ; refaits si elle change (fenêtre redimensionnée)</summary>
+    private void FitScreen()
     {
+        if (texture != null)
+        {
+            texture.Release();
+            Destroy(texture);
+        }
+        texture = new RenderTexture(Screen.width, Screen.height, 24, RenderTextureFormat.RGB111110Float)
+        {
+            name = "DecorFixe",
+            antiAliasing = 4, // une seule image à calculer : on peut la lisser au mieux
+            wrapMode = TextureWrapMode.Clamp,
+            filterMode = FilterMode.Bilinear
+        };
+        captureCamera.targetTexture = texture;
+        captureCamera.aspect = cam.aspect;
+        material.mainTexture = texture;
+
         float h = Distance * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad) * (1f + 2f * Overscan);
         float w = h * cam.aspect;
+        quad.vertices = new[] { new Vector3(-w, -h), new Vector3(-w, h), new Vector3(w, h), new Vector3(w, -h) };
+        quad.RecalculateBounds();
+        captured = false;
+    }
+
+    private void BuildBackdrop()
+    {
         quad = new Mesh
         {
             name = "DecorFixe",
-            vertices = new[] { new Vector3(-w, -h), new Vector3(-w, h), new Vector3(w, h), new Vector3(w, -h) },
+            vertices = new Vector3[4],
             uv = new[]
             {
                 new Vector2(-Overscan, -Overscan), new Vector2(-Overscan, 1f + Overscan),
@@ -92,7 +106,8 @@ public class StaticDecorCache : MonoBehaviour
             },
             triangles = new[] { 0, 1, 2, 0, 2, 3 }
         };
-        material = new Material(Resources.Load<Shader>("SimonArcade/StaticBackdrop")) { mainTexture = texture };
+        material = new Material(Resources.Load<Shader>("SimonArcade/StaticBackdrop"));
+        FitScreen();
 
         backdrop = new GameObject("DecorFixe", typeof(MeshFilter), typeof(MeshRenderer)) { layer = BackdropLayer };
         backdrop.transform.SetParent(transform, false);
@@ -113,6 +128,7 @@ public class StaticDecorCache : MonoBehaviour
         lastRotation = rotation;
 
         captureCamera.enabled = false;
+        if (texture.width != Screen.width || texture.height != Screen.height) FitScreen();
         if (moving)
         {
             SetCached(false);

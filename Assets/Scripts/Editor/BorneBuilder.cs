@@ -30,6 +30,7 @@ public static class BorneBuilder
 
         File.Copy("info.json", Output + "/info.json", true);
         File.Copy("thumbnail.png", Output + "/thumbnail.png", true);
+        if (File.Exists("attract.mp4")) File.Copy("attract.mp4", Output + "/attract.mp4", true); // AttractVideoRecorder
         Debug.Log("Build borne terminé : " + Output);
     }
 }

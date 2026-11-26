@@ -11,6 +11,9 @@ public class InputReader : MonoBehaviour
 {
     public static InputReader Instance { get; private set; }
 
+    /// <summary>Pilote automatique de la vidéo attract (DemoPilot) : remplace le joystick quand il est défini</summary>
+    public static System.Func<int> Pilot;
+
     [Header("Paramètres du Joystick")]
     [SerializeField] private float stickThreshold = 0.55f;
     [SerializeField] private float releaseThreshold = 0.30f;
@@ -32,6 +35,7 @@ public class InputReader : MonoBehaviour
     /// </summary>
     public int ReadStickDirection(int player = 1, bool duoKeyboard = false)
     {
+        if (Pilot != null) return Pilot();
         int p = player == 2 ? 1 : 0;
 
         try

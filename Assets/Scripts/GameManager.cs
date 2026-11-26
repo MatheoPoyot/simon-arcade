@@ -464,6 +464,18 @@ public class GameManager : MonoBehaviour
         }
     }
 
+    // Pour le pilote de la vidéo attract (DemoPilot)
+    public GameState State => currentState;
+    public int ExpectedSlot => playerStep < sequence.Count ? sequence[playerStep] : -1;
+
+    public void LaunchMode(GameMode mode)
+    {
+        if (currentState != GameState.ModeSelect) return;
+        selectedModeIndex = System.Array.IndexOf(allModes, mode);
+        tutorialPending = false; // la vidéo montre directement le jeu
+        LaunchSelectedMode();
+    }
+
     private void LaunchSelectedMode()
     {
         activeMode = allModes[selectedModeIndex];

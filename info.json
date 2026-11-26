@@ -5,7 +5,7 @@
   "year": 2026,
   "type": "Reflex / Arcade",
   "players": "1-2 Joueurs",
-  "catchphrase": "Choisissez votre modificateur et défiez la roue !",
+  "catchphrase": "Défiez la roue !",
   "config": {
     "scoreType": "score",
     "scoreUnit": "pts",
