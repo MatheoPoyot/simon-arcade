@@ -37,6 +37,7 @@
           </div>
           <div>Énergie du chaos</div>
           <div class="gauge"><div class="fill" id="gauge-fill"></div><div class="label" id="gauge-label">0 / 100</div></div>
+          <div class="sab-zone" id="sab-zone">
           <div class="sabotages">
             <button class="sab" data-kind="rotate" style="--c:#d933ff"><span class="ico">↻</span>ROTATION<span class="cost"></span></button>
             <button class="sab" data-kind="swap" style="--c:#ff2666"><span class="ico">⇄</span>PERMUTATION<span class="cost"></span></button>
@@ -45,8 +46,15 @@
             <button class="sab" data-kind="coffee" style="--c:#c98a4b"><span class="ico">☕</span>CAFÉ<span class="cost"></span></button>
             <button class="sab" data-kind="duck" style="--c:#ffe626"><span class="ico">🦆</span>CANARD<span class="cost"></span></button>
           </div>
+          <div class="sab-lock" role="status">
+            <span class="lock-ico" aria-hidden="true">🔒</span>
+            <strong>Mode sans sabotage</strong>
+            <p>Le joueur a choisi <b id="lock-mode">Pur Classique</b>, un Simon pur : aucun malus n'atteint la roue.</p>
+            <p class="lock-hint">La jauge continue de se charger pour la prochaine partie.</p>
+          </div>
+          </div>
           <p class="toast" id="toast"></p>
-          <p style="color:var(--muted);font-size:0.95rem">La jauge se remplit pendant les parties, plus vite quand les Glitchs sont nombreux. Le sabotage frappe la roue juste avant le tour du joueur. <strong>Turbo</strong> ampute le chrono, <strong>Blackout</strong> éteint l'écran une seconde, <strong>Café</strong> tache la roue et <strong>Canard</strong> passe devant. Les modes Pur Classique et Duo Classique y sont insensibles.</p>
+          <p style="color:var(--muted);font-size:0.95rem">La jauge se remplit pendant les parties, plus vite quand les Glitchs sont nombreux. Le sabotage frappe la roue juste avant le tour du joueur. <strong>Turbo</strong> ampute le chrono, <strong>Blackout</strong> éteint l'écran, <strong>Café</strong> tache la roue et <strong>Canard</strong> passe devant. Les modes Pur Classique et Duo Classique y sont insensibles.</p>
         </div>
       </div>
     </section>
@@ -87,8 +95,10 @@
         const cost = state.sabotage.costs[b.dataset.kind];
         const wait = Math.ceil((myCooldownUntil - now) / 1000);
         b.querySelector('.cost').textContent = wait > 0 ? `${wait}s` : `${cost} ⚡`;
-        b.disabled = !live || state.sabotage.energy < cost || wait > 0;
+        b.disabled = !live || state.sabotage.locked || state.sabotage.energy < cost || wait > 0;
       });
+      $('sab-zone').classList.toggle('locked', !!state.sabotage.locked);
+      $('lock-mode').textContent = modeTitle(state.game.mode);
     }
 
     function applyState(s) {

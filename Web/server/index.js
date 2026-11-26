@@ -10,7 +10,7 @@ const fs = require('fs');
 const express = require('express');
 const { WebSocketServer } = require('ws');
 const { GAME_MODES, addScore, topScores, recentScores, modeRecords } = require('./db');
-const { SabotageArbiter, VIEWER_COOLDOWN_MS } = require('./sabotage');
+const { SabotageArbiter, VIEWER_COOLDOWN_MS, sabotageAllowed } = require('./sabotage');
 const { keyMatches, RateLimiter } = require('./auth');
 
 const PORT = process.env.PORT || 5000;
@@ -118,7 +118,8 @@ function broadcastViewers(msg) {
 }
 
 function stateMessage() {
-  return { type: 'state', arcadeOnline: !!arcade, viewers: viewers.size, game, sabotage: arbiter.snapshot() };
+  const locked = game.live && !sabotageAllowed(game.mode); // la page Live grise alors les sabotages
+  return { type: 'state', arcadeOnline: !!arcade, viewers: viewers.size, game, sabotage: { ...arbiter.snapshot(), locked } };
 }
 
 function feed(text, kind = 'info') {
@@ -171,6 +172,10 @@ function handleViewerMessage(ws, msg) {
   ws.lastMsg = now;
 
   const nick = cleanNick(msg.nick);
+  // Le jeu ignorerait le sabotage : on refuse avant de prélever l'énergie
+  if (game.live && !sabotageAllowed(game.mode)) {
+    return send(ws, { type: 'sabotage:rejected', reason: 'Ce mode se joue sans sabotage.' });
+  }
   const result = arbiter.request(msg.kind, ws, game.live && !!arcade, now);
   if (!result.ok) return send(ws, { type: 'sabotage:rejected', reason: result.reason });
 

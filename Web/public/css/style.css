@@ -269,3 +269,16 @@ table.board tr.fresh { animation: fresh 2.5s ease-out; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before { animation: none !important; transition: none !important; }
 }
+
+/* Mode sans sabotage (Pur Classique, Duo Classique) : boutons grisés sous un panneau explicatif */
+.sab-zone { position: relative; }
+.sab-zone.locked .sabotages { filter: grayscale(1) blur(2px); opacity: 0.35; pointer-events: none; }
+.sab-lock { display: none; position: absolute; inset: -6px; place-content: center; justify-items: center; gap: 6px; padding: 20px; text-align: center; background: rgba(3, 5, 14, 0.78); border: 1px solid var(--muted); box-shadow: inset 0 0 30px rgba(140, 156, 196, 0.15); }
+.sab-zone.locked .sab-lock { display: grid; animation: lock-in 0.25s ease-out; }
+.sab-lock .lock-ico { font-size: 2rem; }
+.sab-lock strong { font-family: var(--display); font-weight: 400; letter-spacing: 0.06em; color: var(--text); text-transform: uppercase; }
+.sab-lock p { margin: 0; max-width: 30ch; }
+.sab-lock b { color: var(--cyan); }
+.sab-lock .lock-hint { color: var(--muted); font-size: 0.9rem; }
+@keyframes lock-in { from { opacity: 0; transform: scale(0.97); } }
+@media (prefers-reduced-motion: reduce) { .sab-zone.locked .sab-lock { animation: none; } }

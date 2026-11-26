@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { keyMatches, RateLimiter } = require('./auth');
-const { SabotageArbiter } = require('./sabotage');
+const { SabotageArbiter, sabotageAllowed } = require('./sabotage');
 
 test('clé : ouverte sans ARCADE_KEY, exacte sinon', () => {
   assert.ok(keyMatches(undefined, ''));
@@ -28,4 +28,10 @@ test('sabotages café et canard : coût prélevé sur la jauge', () => {
     assert.ok(a.request(kind, {}, true, 100000).ok);
     assert.strictEqual(a.energy, 0);
   }
+});
+
+test('modes sans sabotage : Pur Classique et Duo Classique', () => {
+  assert.ok(!sabotageAllowed('PureClassic'));
+  assert.ok(!sabotageAllowed('ClassicDuo'));
+  assert.ok(sabotageAllowed('ArcadeEvolution'));
 });

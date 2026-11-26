@@ -10,6 +10,10 @@ const SABOTAGES = {
   blackout: { cost: 50, label: 'a provoqué un BLACKOUT' }
 };
 
+// Modes où le jeu ignore les sabotages (GameManager.SabotageAllowed côté Unity)
+const SABOTAGE_FREE_MODES = ['PureClassic', 'ClassicDuo'];
+const sabotageAllowed = mode => !SABOTAGE_FREE_MODES.includes(mode);
+
 const MAX_ENERGY = 100;
 const BASE_REGEN = 4;          // énergie / seconde avec 1 spectateur
 const REGEN_PER_VIEWER = 1.5;  // bonus par spectateur supplémentaire
@@ -62,4 +66,4 @@ class SabotageArbiter {
   }
 }
 
-module.exports = { SabotageArbiter, SABOTAGES, VIEWER_COOLDOWN_MS };
+module.exports = { SabotageArbiter, SABOTAGES, VIEWER_COOLDOWN_MS, sabotageAllowed };

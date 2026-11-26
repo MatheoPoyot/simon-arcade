@@ -48,6 +48,8 @@ Tests : `npm test` dans `Web/server`.
 
 ## Déploiement sur le VPS
 
+Première installation ci-dessous. Pour mettre à jour un site déjà installé : voir [MISE-A-JOUR.md](MISE-A-JOUR.md).
+
 1. Installer Node.js 22.13 ou plus récent sur le VPS, puis copier le dossier `Web/` (sans `node_modules` ni `data`).
 2. Lancer le serveur en continu avec pm2 :
    ```bash
