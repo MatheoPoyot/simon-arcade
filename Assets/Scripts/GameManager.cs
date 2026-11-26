@@ -766,7 +766,7 @@ public class GameManager : MonoBehaviour
         if (kind == "coffee")
         {
             if (JuiceController.Instance != null)
-                JuiceController.Instance.CoffeeSplash(2.5f);
+                JuiceController.Instance.CoffeeSplash(3f);
             if (ArcadeAudioSynthesizer.Instance != null)
                 ArcadeAudioSynthesizer.Instance.PlaySplash();
             return;
@@ -775,13 +775,13 @@ public class GameManager : MonoBehaviour
         // En 2D il n'y a pas de canard : blackout à la place
         if (kind == "duck" && DuckActor.Instance != null)
         {
-            DuckActor.Instance.Cross(2.2f);
+            DuckActor.Instance.Cross(3f);
             if (ArcadeAudioSynthesizer.Instance != null)
                 ArcadeAudioSynthesizer.Instance.PlayQuack();
             return;
         }
 
-        const float duration = 1.1f;
+        const float duration = 1.6f;
         if (JuiceController.Instance != null)
             JuiceController.Instance.Blackout(duration);
         if (ArcadeAudioSynthesizer.Instance != null)

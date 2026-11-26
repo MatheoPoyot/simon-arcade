@@ -261,25 +261,24 @@ public class JuiceController : MonoBehaviour
     /// Sabotage BLACKOUT : plonge l'écran dans un noir quasi total, avec quelques
     /// grésillements, puis le rallume (le chrono du joueur continue de tourner)
     /// </summary>
-    public void Blackout(float duration = 1.1f, float maxAlpha = 0.94f)
+    public void Blackout(float duration = 1.6f)
     {
         if (flashImage == null) return;
-        StartCoroutine(BlackoutRoutine(duration, maxAlpha));
+        StartCoroutine(BlackoutRoutine(duration));
     }
 
-    private IEnumerator BlackoutRoutine(float duration, float maxAlpha)
+    private IEnumerator BlackoutRoutine(float duration)
     {
-        float elapsed = 0f;
-        while (elapsed < duration)
+        // Noir complet, puis deux hésitations au rallumage, comme la lampe du décor (DecorActor)
+        flashImage.color = Color.black;
+        yield return new WaitForSecondsRealtime(duration);
+        for (int i = 0; i < 2; i++)
         {
-            // Grésillement aléatoire façon néon défaillant
-            float flicker = Random.value < 0.08f ? 0.55f : 1f;
-            float fadeOut = Mathf.Clamp01((duration - elapsed) / 0.2f);
-            flashImage.color = new Color(0f, 0f, 0f, maxAlpha * flicker * fadeOut);
-            elapsed += Time.unscaledDeltaTime;
-            yield return null;
+            flashImage.color = new Color(0f, 0f, 0f, 0.3f);
+            yield return new WaitForSecondsRealtime(0.06f);
+            flashImage.color = Color.black;
+            yield return new WaitForSecondsRealtime(0.09f);
         }
-
         flashImage.color = new Color(0f, 0f, 0f, 0f);
     }
 
@@ -307,7 +306,7 @@ public class JuiceController : MonoBehaviour
     private void CreateSplashes()
     {
         Sprite sprite = BuildSplashSprite();
-        splashes = new Image[3];
+        splashes = new Image[4];
         for (int i = 0; i < splashes.Length; i++)
         {
             var image = new GameObject("CafeSplash", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
@@ -333,7 +332,8 @@ public class JuiceController : MonoBehaviour
                 // Contour irrégulier, plus sombre au bord comme une tache qui sèche
                 float edge = 0.7f + 0.1f * Mathf.Sin(angle * 5f + 0.7f) + 0.07f * Mathf.Sin(angle * 9f) + 0.05f * Mathf.Sin(angle * 14f + 2f);
                 float d = p.magnitude / edge;
-                Color c = Color.Lerp(new Color(0.24f, 0.12f, 0.05f), new Color(0.11f, 0.05f, 0.02f), Mathf.SmoothStep(0.75f, 1f, d));
+                // Café noir : presque noir au centre, liseré brun au bord
+                Color c = Color.Lerp(new Color(0.07f, 0.035f, 0.015f), new Color(0.16f, 0.08f, 0.03f), Mathf.SmoothStep(0.8f, 1f, d));
                 c.a = Mathf.Clamp01((1f - d) * 40f);
                 pixels[y * size + x] = c;
             }
@@ -350,9 +350,9 @@ public class JuiceController : MonoBehaviour
         var starts = new Vector2[splashes.Length];
         for (int i = 0; i < splashes.Length; i++)
         {
-            float angle = (i * 120f + Random.Range(-35f, 35f)) * Mathf.Deg2Rad;
-            starts[i] = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * (h * 0.2f);
-            splashes[i].rectTransform.sizeDelta = Vector2.one * (h * Random.Range(0.28f, 0.38f));
+            float angle = (i * 360f / splashes.Length + Random.Range(-25f, 25f)) * Mathf.Deg2Rad;
+            starts[i] = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * (h * 0.17f);
+            splashes[i].rectTransform.sizeDelta = Vector2.one * (h * Random.Range(0.4f, 0.5f));
             splashes[i].rectTransform.localRotation = Quaternion.Euler(0f, 0f, Random.Range(0f, 360f));
             splashes[i].enabled = true;
         }
@@ -365,7 +365,7 @@ public class JuiceController : MonoBehaviour
             {
                 splashes[i].rectTransform.anchoredPosition = starts[i] + Vector2.down * (h * 0.03f * t);
                 splashes[i].rectTransform.localScale = Vector3.one * appear;
-                splashes[i].color = new Color(1f, 1f, 1f, 0.96f * fade);
+                splashes[i].color = new Color(1f, 1f, 1f, fade);
             }
             yield return null;
         }

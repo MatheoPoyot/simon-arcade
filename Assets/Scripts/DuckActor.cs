@@ -12,7 +12,6 @@ public class DuckActor : MonoBehaviour
     [SerializeField] private Transform head;
     [SerializeField] private float maxHeadAngle = 80f;
     [SerializeField] private float lookDuration = 0.7f;
-    [SerializeField] private float crossingHeight = 1.1f;
 
     private Vector3 basePosition;
     private Quaternion baseRotation;
@@ -114,18 +113,24 @@ public class DuckActor : MonoBehaviour
 
     private IEnumerator CrossRoutine(float duration)
     {
-        // Le trajet passe juste sous le centre, puis le canard revient à sa place
-        Vector3 start = basePosition + Vector3.back * crossingHeight;
-        Vector3 end = new Vector3(11.5f, -2f, start.z);
+        // Gros et proche de la caméra, il s'arrête sur la roue pour la cacher, puis sort de l'écran
+        const float front = 3f, scale = 2.6f, arrive = 0.25f, leave = 0.72f;
+        Vector3 start = basePosition + Vector3.back * front;
+        Vector3 center = GameManager.Instance != null && GameManager.Instance.wheel != null
+            ? GameManager.Instance.wheel.transform.position + Vector3.back * front : start;
+        Vector3 end = new Vector3(11.5f, -2f, center.z);
         Quaternion facing = Quaternion.Euler(0f, 0f, -baseAngle) * baseRotation;
 
         for (float t = 0f; t < duration; t += Time.deltaTime)
         {
             float k = t / duration;
-            float bob = Mathf.Abs(Mathf.Sin(k * Mathf.PI * 5f)) * 0.35f;
-            transform.position = Vector3.Lerp(start, end, k) + Vector3.back * bob;
-            transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Sin(k * Mathf.PI * 5f) * 8f) * facing;
-            transform.localScale = baseScale * 1.35f;
+            Vector3 path = k < arrive ? Vector3.Lerp(start, center, Mathf.SmoothStep(0f, 1f, k / arrive))
+                : k < leave ? center
+                : Vector3.Lerp(center, end, Mathf.SmoothStep(0f, 1f, (k - leave) / (1f - leave)));
+            float bob = Mathf.Abs(Mathf.Sin(t * 9f)) * 0.35f;
+            transform.position = path + Vector3.back * bob;
+            transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Sin(t * 9f) * 10f) * facing;
+            transform.localScale = baseScale * scale;
             yield return null;
         }
 
