@@ -288,11 +288,11 @@ public class JuiceController : MonoBehaviour
     /// <summary>
     /// Sabotage CAFÉ : taches qui cachent une partie de la roue, coulent puis s'effacent
     /// </summary>
-    public void CoffeeSplash(float duration)
+    public void CoffeeSplash(float duration, float strength = 1f)
     {
         if (splashes == null) CreateSplashes();
         if (splashCoroutine != null) StopCoroutine(splashCoroutine);
-        splashCoroutine = StartCoroutine(SplashRoutine(duration));
+        splashCoroutine = StartCoroutine(SplashRoutine(duration, strength));
     }
 
     /// <summary>Retire les taches (manche finie avant qu'elles ne s'effacent)</summary>
@@ -343,7 +343,7 @@ public class JuiceController : MonoBehaviour
         return Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
     }
 
-    private IEnumerator SplashRoutine(float duration)
+    private IEnumerator SplashRoutine(float duration, float strength)
     {
         // Le canvas n'a pas d'échelle de référence : tailles relatives à la hauteur de l'écran
         float h = Screen.height;
@@ -352,7 +352,7 @@ public class JuiceController : MonoBehaviour
         {
             float angle = (i * 360f / splashes.Length + Random.Range(-25f, 25f)) * Mathf.Deg2Rad;
             starts[i] = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * (h * 0.17f);
-            splashes[i].rectTransform.sizeDelta = Vector2.one * (h * Random.Range(0.4f, 0.5f));
+            splashes[i].rectTransform.sizeDelta = Vector2.one * (h * Random.Range(0.5f, 0.62f) * strength);
             splashes[i].rectTransform.localRotation = Quaternion.Euler(0f, 0f, Random.Range(0f, 360f));
             splashes[i].enabled = true;
         }

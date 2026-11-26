@@ -66,7 +66,7 @@ public class DuckActor : MonoBehaviour
 
     private void Celebrate() => Play(JumpRoutine());
     private void Startle() => Play(StartleRoutine());
-    public void Cross(float duration) => Play(CrossRoutine(duration));
+    public void Cross(float duration, float strength = 1f) => Play(CrossRoutine(duration, strength));
 
     private void Play(IEnumerator routine)
     {
@@ -111,10 +111,12 @@ public class DuckActor : MonoBehaviour
         ResetPose();
     }
 
-    private IEnumerator CrossRoutine(float duration)
+    private IEnumerator CrossRoutine(float duration, float strength)
     {
-        // Gros et proche de la caméra, il s'arrête sur la roue pour la cacher, puis sort de l'écran
-        const float front = 3f, scale = 2.6f, arrive = 0.25f, leave = 0.72f;
+        // Gros et proche de la caméra, il s'arrête sur la roue pour la cacher, puis sort de l'écran.
+        // strength (coût du malus sur le site) règle sa taille
+        const float arrive = 0.25f, leave = 0.72f;
+        float front = 3f * strength, scale = 2.6f * strength;
         Vector3 start = basePosition + Vector3.back * front;
         Vector3 center = GameManager.Instance != null && GameManager.Instance.wheel != null
             ? GameManager.Instance.wheel.transform.position + Vector3.back * front : start;

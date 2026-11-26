@@ -761,12 +761,21 @@ public class GameManager : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Force d'un malus (1 = le plus cher) d'après son coût en énergie sur le site : plus il coûte, plus il gêne.
+    /// shortcut: copie des coûts de Web/server/sabotage.js (café 35, canard 45, blackout 50) ; à envoyer dans le
+    /// message de sabotage si les coûts deviennent variables
+    /// </summary>
+    private static float ObstructionStrength(string kind) =>
+        (kind == "coffee" ? 35f : kind == "duck" ? 45f : 50f) / 50f;
+
     private void ApplyObstruction(string kind)
     {
+        float strength = ObstructionStrength(kind);
         if (kind == "coffee")
         {
             if (JuiceController.Instance != null)
-                JuiceController.Instance.CoffeeSplash(3f);
+                JuiceController.Instance.CoffeeSplash(3.6f * strength, strength);
             if (ArcadeAudioSynthesizer.Instance != null)
                 ArcadeAudioSynthesizer.Instance.PlaySplash();
             return;
@@ -775,13 +784,13 @@ public class GameManager : MonoBehaviour
         // En 2D il n'y a pas de canard : blackout à la place
         if (kind == "duck" && DuckActor.Instance != null)
         {
-            DuckActor.Instance.Cross(3f);
+            DuckActor.Instance.Cross(3.2f * strength, strength);
             if (ArcadeAudioSynthesizer.Instance != null)
                 ArcadeAudioSynthesizer.Instance.PlayQuack();
             return;
         }
 
-        const float duration = 1.6f;
+        float duration = 2f * strength;
         if (JuiceController.Instance != null)
             JuiceController.Instance.Blackout(duration);
         if (ArcadeAudioSynthesizer.Instance != null)
