@@ -29,10 +29,10 @@
   <script src="/js/common.js"></script>
   <script>
     let current = new URLSearchParams(location.search).get('mode') || 'ArcadeEvolution';
-    if (!MODES[current]) current = 'ArcadeEvolution';
+    if (!MODES[current] || MODES[current].noScore) current = 'ArcadeEvolution';
 
     const tabs = document.getElementById('tabs');
-    tabs.innerHTML = Object.entries(MODES).map(([id, m]) =>
+    tabs.innerHTML = Object.entries(MODES).filter(([, m]) => !m.noScore).map(([id, m]) =>
       `<button data-mode="${id}" style="--c:${m.color}">${m.title}</button>`).join('');
     tabs.addEventListener('click', e => {
       const b = e.target.closest('button');

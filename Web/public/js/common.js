@@ -7,7 +7,7 @@ const MODES = {
   ContinuousRotate: { title: 'Tournis Non-Stop', color: '#d933ff', tag: 'Rotation continue' },
   ContinuousSwap:   { title: 'Swap Mania',       color: '#ff2666', tag: 'Permutation continue' },
   PureClassic:      { title: 'Pur Classique',    color: '#1aff80', tag: 'Mémoire pure' },
-  ClassicDuo:       { title: 'Duo Classique',    color: '#ffe626', tag: '2 joueurs' }
+  ClassicDuo:       { title: 'Duo Classique',    color: '#ffe626', tag: '2 joueurs', noScore: true }
 };
 
 function modeTitle(id) {

@@ -158,7 +158,8 @@ public class ArcadeHUD : MonoBehaviour
         int idx = Mathf.Clamp(currentSelectedMode, 0, cachedModeHighscores.Length - 1);
 
         string holder = cachedModeHolders != null ? cachedModeHolders[idx] : "";
-        modeHighscoreText.text = string.IsNullOrEmpty(holder)
+        modeHighscoreText.text = cachedModeHighscores[idx] < 0 ? "MODE À DEUX : SANS SCORE" // Duo
+            : string.IsNullOrEmpty(holder)
             ? $"RECORD DU MODE : {cachedModeHighscores[idx]:D6} PTS"
             : $"RECORD : {cachedModeHighscores[idx]:D6} PTS PAR {holder}";
         modeHighscoreText.color = new Color(1f, 0.85f, 0.2f);
@@ -305,9 +306,9 @@ public class ArcadeHUD : MonoBehaviour
     }
 
     /// <summary>
-    /// Mode Duo : affiche les deux scores, le joueur actif en surbrillance
+    /// Mode Duo (sans score) : J1 et J2, le joueur actif en surbrillance dans sa couleur
     /// </summary>
-    public void SetDuoScores(int p1Score, int p2Score, int activePlayer)
+    public void SetDuoTurn(int activePlayer)
     {
         if (scoreRollCoroutine != null)
         {
@@ -323,8 +324,8 @@ public class ArcadeHUD : MonoBehaviour
             scoreText.fontSize = 24f;
             string c1 = ColorUtility.ToHtmlStringRGB(GameManager.PlayerColor(1));
             string c2 = ColorUtility.ToHtmlStringRGB(GameManager.PlayerColor(2));
-            string p1 = $"J1 : {p1Score:D6}";
-            string p2 = $"J2 : {p2Score:D6}";
+            string p1 = "JOUEUR 1";
+            string p2 = "JOUEUR 2";
             scoreText.text = activePlayer == 1
                 ? $"<color=#{c1}>> {p1}</color>   <alpha=#88>{p2}"
                 : $"<alpha=#88>{p1}<alpha=#FF>   <color=#{c2}>> {p2}</color>";
@@ -583,10 +584,11 @@ public class ArcadeHUD : MonoBehaviour
     /// <summary>
     /// Écran de fin du mode Duo : annonce le vainqueur et les deux scores
     /// </summary>
-    public void ShowDuoGameOver(int winner, int p1Score, int p2Score, int roundReached, bool isNewRecord)
+    public void ShowDuoGameOver(int winner, int roundReached)
     {
         Color winnerColor = GameManager.PlayerColor(winner);
-        ShowGameOver(winner == 1 ? p1Score : p2Score, Mathf.Max(p1Score, p2Score), isNewRecord, GameModeInfo.GetTitle(GameMode.ClassicDuo), roundReached, winnerColor);
+        ShowGameOver(0, 0, false, GameModeInfo.GetTitle(GameMode.ClassicDuo), roundReached, winnerColor);
+        if (gameOverRecordBadgeText != null) gameOverRecordBadgeText.gameObject.SetActive(false); // pas de record en Duo
 
 
         if (gameOverTitleText != null)
@@ -596,10 +598,10 @@ public class ArcadeHUD : MonoBehaviour
 
         if (gameOverFinalScoreText != null)
         {
-            gameOverFinalScoreText.text = $"J1 : {p1Score:D6} PTS   •   J2 : {p2Score:D6} PTS";
+            gameOverFinalScoreText.text = $"VICTOIRE AU ROUND {roundReached:D2}";
         }
 
-        if (gameOverCardBorder != null && !isNewRecord)
+        if (gameOverCardBorder != null)
         {
             gameOverCardBorder.color = winnerColor;
         }

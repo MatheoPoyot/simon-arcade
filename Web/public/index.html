@@ -137,14 +137,15 @@
         <span class="tag">${m.tag}</span>
         <h3>${m.title}</h3>
         <p>${descriptions[id]}</p>
-        <a class="mode-record" data-mode="${id}" href="/leaderboard?mode=${id}">Record : —</a>
+        ${m.noScore ? '<span class="mode-record">Sans score : le dernier debout gagne</span>'
+          : `<a class="mode-record" data-mode="${id}" href="/leaderboard?mode=${id}">Record : —</a>`}
       </div>`).join('');
 
     // Mêmes records que dans le menu du jeu, mis à jour à chaque fin de partie
     async function loadRecords() {
       try {
         const { records } = await fetch('/api/records').then(r => r.json());
-        document.querySelectorAll('.mode-record').forEach(el => {
+        document.querySelectorAll('a.mode-record').forEach(el => {
           const r = records.find(x => x.game_mode === el.dataset.mode);
           el.textContent = r ? `Record : ${String(r.score).padStart(6, '0')} pts par ${r.player_tag}` : 'Record : aucun score';
         });

@@ -108,7 +108,7 @@
       $('s-mode').textContent = g.mode ? modeTitle(g.mode) : '—';
       $('s-mode').style.fontSize = '0.6rem';
       $('s-round').textContent = g.live || g.round ? String(g.round).padStart(2, '0') : '—';
-      $('s-score').textContent = g.live || g.score ? String(g.score).padStart(6, '0') : '—';
+      $('s-score').textContent = MODES[g.mode]?.noScore ? '—' : g.live || g.score ? String(g.score).padStart(6, '0') : '—';
       $('game-status').textContent = !s.arcadeOnline ? '🔌 Borne hors ligne'
         : g.live ? (g.mode === 'ClassicDuo' ? `🎮 Partie en cours — au tour du joueur ${g.player}` : '🎮 Partie en cours !')
         : '⏳ En attente d\'un joueur…';

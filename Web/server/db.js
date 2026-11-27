@@ -20,7 +20,8 @@ db.exec(`
 `);
 
 // Noms des modes tels qu'envoyés par l'enum GameMode de Unity
-const GAME_MODES = ['ArcadeEvolution', 'TurboBPM', 'ContinuousRotate', 'ContinuousSwap', 'PureClassic', 'ClassicDuo'];
+// Modes classés. Le Duo Classique se joue sans score : ses anciens scores restent en base mais ne sont plus servis
+const GAME_MODES = ['ArcadeEvolution', 'TurboBPM', 'ContinuousRotate', 'ContinuousSwap', 'PureClassic'];
 
 const insertStmt = db.prepare('INSERT INTO scores (player_tag, score, game_mode) VALUES (?, ?, ?)');
 const topStmt = db.prepare('SELECT id, player_tag, score, game_mode, created_at FROM scores WHERE game_mode = ? ORDER BY score DESC, id ASC LIMIT ?');

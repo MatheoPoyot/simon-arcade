@@ -158,7 +158,6 @@ public class GameManager : MonoBehaviour
     // Mode Duo
     private int currentPlayer = 1;
     private int firstPlayerOfRound = 1;
-    private readonly int[] duoScores = new int[2];
 
     private readonly GameMode[] allModes = new GameMode[]
     {
@@ -357,7 +356,7 @@ public class GameManager : MonoBehaviour
         for (int i = 0; i < allModes.Length; i++)
         {
             ScoreBoard.Record record = ScoreBoard.Instance.GetRecord(allModes[i]);
-            highscores[i] = record.score;
+            highscores[i] = allModes[i] == GameMode.ClassicDuo ? -1 : record.score; // -1 : mode sans score
             holders[i] = record.holder;
         }
     }
@@ -373,7 +372,9 @@ public class GameManager : MonoBehaviour
     private void Update()
     {
         if (JuiceController.Instance != null)
+            // Pas pendant le tutoriel ni le décompte (état Countdown) : à partir de la première manche
             JuiceController.Instance.SetPlayerGlow(IsDuo && currentState != GameState.ModeSelect && currentState != GameState.GameOver
+                && currentState != GameState.Countdown
                 ? PlayerColor(currentPlayer) : (Color?)null);
 
         // 1. Navigation dans le Menu d'Accueil / Sélection des modes
@@ -505,8 +506,6 @@ public class GameManager : MonoBehaviour
         score = 0;
         round = 0;
         comboCount = 1;
-        duoScores[0] = 0;
-        duoScores[1] = 0;
         currentPlayer = 1;
         pendingSabotages.Clear();
 
@@ -514,7 +513,7 @@ public class GameManager : MonoBehaviour
         {
             ArcadeHUD.Instance.HideGameOver();
             ArcadeHUD.Instance.HideModeMenu();
-            if (IsDuo) ArcadeHUD.Instance.SetDuoScores(0, 0, 1);
+            if (IsDuo) ArcadeHUD.Instance.SetDuoTurn(1);
             else ArcadeHUD.Instance.UpdateScore(0, false);
             ArcadeHUD.Instance.SetRound(1);
             ArcadeHUD.Instance.SetModeBadge(GameModeInfo.GetTitle(activeMode), GameModeInfo.GetColor(activeMode));
@@ -654,7 +653,7 @@ public class GameManager : MonoBehaviour
         }
 
         if (arcadeLink != null)
-            arcadeLink.SendRound(round, IsDuo ? Mathf.Max(duoScores[0], duoScores[1]) : score, currentPlayer);
+            arcadeLink.SendRound(round, score, currentPlayer);
 
         if (WheelChassis.Instance != null)
             WheelChassis.Instance.SetPhaseObserve();
@@ -746,7 +745,7 @@ public class GameManager : MonoBehaviour
             {
                 Color playerColor = PlayerColor(currentPlayer);
                 ArcadeHUD.Instance.ShowStatus($"JOUEUR {currentPlayer} : À VOUS !", playerColor);
-                ArcadeHUD.Instance.SetDuoScores(duoScores[0], duoScores[1], currentPlayer);
+                ArcadeHUD.Instance.SetDuoTurn(currentPlayer);
             }
             else
             {
@@ -1030,7 +1029,7 @@ public class GameManager : MonoBehaviour
                 comboCount++;
                 if (ArcadeAudioSynthesizer.Instance != null && comboCount > 1)
                     ArcadeAudioSynthesizer.Instance.PlayComboBonus(comboCount);
-                if (ArcadeHUD.Instance != null)
+                if (ArcadeHUD.Instance != null && !IsDuo) // « POINTS x2 » n'a pas de sens sans score
                     ArcadeHUD.Instance.ShowCombo(comboCount);
             }
 
@@ -1065,18 +1064,10 @@ public class GameManager : MonoBehaviour
 
     private void AddPoints(int points)
     {
-        if (IsDuo)
-        {
-            duoScores[currentPlayer - 1] += points;
-            if (ArcadeHUD.Instance != null)
-                ArcadeHUD.Instance.SetDuoScores(duoScores[0], duoScores[1], currentPlayer);
-        }
-        else
-        {
-            score += points;
-            if (ArcadeHUD.Instance != null)
-                ArcadeHUD.Instance.UpdateScore(score);
-        }
+        if (IsDuo) return; // le Duo se joue sans score : seul compte celui qui tient le plus longtemps
+        score += points;
+        if (ArcadeHUD.Instance != null)
+            ArcadeHUD.Instance.UpdateScore(score);
     }
 
     private void TriggerFailure(string reason)
@@ -1115,7 +1106,7 @@ public class GameManager : MonoBehaviour
         currentPlayer = currentPlayer == 1 ? 2 : 1;
 
         if (arcadeLink != null)
-            arcadeLink.SendRound(round, Mathf.Max(duoScores[0], duoScores[1]), currentPlayer);
+            arcadeLink.SendRound(round, score, currentPlayer);
 
         BeginPlayerTurn();
     }
@@ -1140,15 +1131,7 @@ public class GameManager : MonoBehaviour
         int roundBonus = sequence.Count * 150 * comboCount;
         if (activeMode == GameMode.TurboBPM) roundBonus = (int)(roundBonus * 1.5f);
 
-        if (IsDuo)
-        {
-            // Les deux joueurs ont survécu à la manche : bonus pour chacun
-            duoScores[0] += sequence.Count * 150;
-            duoScores[1] += sequence.Count * 150;
-            if (ArcadeHUD.Instance != null)
-                ArcadeHUD.Instance.SetDuoScores(duoScores[0], duoScores[1], currentPlayer);
-        }
-        else
+        if (!IsDuo)
         {
             score += roundBonus;
 
@@ -1166,7 +1149,7 @@ public class GameManager : MonoBehaviour
         }
 
         if (arcadeLink != null)
-            arcadeLink.SendRound(round, IsDuo ? Mathf.Max(duoScores[0], duoScores[1]) : score, currentPlayer);
+            arcadeLink.SendRound(round, score, currentPlayer);
 
         if (ArcadeAudioSynthesizer.Instance != null)
             ArcadeAudioSynthesizer.Instance.PlayRoundClear(comboCount);
@@ -1184,10 +1167,8 @@ public class GameManager : MonoBehaviour
 
     private IEnumerator GameOverRoutine(string failReason)
     {
-        // Duo : le joueur qui vient d'échouer perd, l'autre gagne avec son score
+        // Duo : le joueur qui vient d'échouer perd, l'autre gagne
         int duoWinner = currentPlayer == 1 ? 2 : 1;
-        if (IsDuo)
-            score = duoScores[duoWinner - 1];
 
         if (JuiceController.Instance != null)
         {
@@ -1222,6 +1203,16 @@ public class GameManager : MonoBehaviour
 
         yield return new WaitForSeconds(0.4f);
 
+        // Duo : pas de score, donc ni record, ni pseudo, ni envoi au site
+        if (IsDuo)
+        {
+            if (ArcadeAudioSynthesizer.Instance != null) ArcadeAudioSynthesizer.Instance.PlayNewRecord();
+            if (ArcadeHUD.Instance != null) ArcadeHUD.Instance.ShowDuoGameOver(duoWinner, round);
+            yield return new WaitForSeconds(1.7f);
+            gameOverInputReady = true;
+            yield break;
+        }
+
         // 1. Comparaison au record du mode, le même que sur le site et la borne
         int previousBest = ScoreBoard.Instance != null ? ScoreBoard.Instance.GetRecord(activeMode).score : 0;
         bool isNewRecord = score > previousBest;
@@ -1234,10 +1225,7 @@ public class GameManager : MonoBehaviour
 
         if (ArcadeHUD.Instance != null)
         {
-            if (IsDuo)
-                ArcadeHUD.Instance.ShowDuoGameOver(duoWinner, duoScores[0], duoScores[1], round, isNewRecord);
-            else
-                ArcadeHUD.Instance.ShowGameOver(score, Mathf.Max(score, previousBest), isNewRecord, GameModeInfo.GetTitle(activeMode), round);
+            ArcadeHUD.Instance.ShowGameOver(score, Mathf.Max(score, previousBest), isNewRecord, GameModeInfo.GetTitle(activeMode), round);
         }
 
         yield return new WaitForSeconds(1.2f);
