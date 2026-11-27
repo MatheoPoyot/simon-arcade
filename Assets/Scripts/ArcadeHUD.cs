@@ -321,11 +321,13 @@ public class ArcadeHUD : MonoBehaviour
             scoreText.enableAutoSizing = false;
             scoreText.textWrappingMode = TextWrappingModes.NoWrap;
             scoreText.fontSize = 24f;
+            string c1 = ColorUtility.ToHtmlStringRGB(GameManager.PlayerColor(1));
+            string c2 = ColorUtility.ToHtmlStringRGB(GameManager.PlayerColor(2));
             string p1 = $"J1 : {p1Score:D6}";
             string p2 = $"J2 : {p2Score:D6}";
             scoreText.text = activePlayer == 1
-                ? $"<color=#00E6FF>> {p1}</color>   <alpha=#88>{p2}"
-                : $"<alpha=#88>{p1}<alpha=#FF>   <color=#FF1EA0>> {p2}</color>";
+                ? $"<color=#{c1}>> {p1}</color>   <alpha=#88>{p2}"
+                : $"<alpha=#88>{p1}<alpha=#FF>   <color=#{c2}>> {p2}</color>";
         }
     }
 
@@ -490,7 +492,10 @@ public class ArcadeHUD : MonoBehaviour
 
     #region Écran Game Over
 
-    public void ShowGameOver(int finalScore, int bestScore, bool isNewRecord, string modeTitle, int roundReached)
+    private Color? gameOverTitleBaseColor;
+
+    /// <param name="titleColor">Duo : couleur du joueur gagnant ; sinon la couleur d'origine du titre</param>
+    public void ShowGameOver(int finalScore, int bestScore, bool isNewRecord, string modeTitle, int roundReached, Color? titleColor = null)
     {
         isGameOverActive = true;
 
@@ -502,6 +507,8 @@ public class ArcadeHUD : MonoBehaviour
         if (gameOverTitleText != null)
         {
             gameOverTitleText.text = "GAME OVER";
+            gameOverTitleBaseColor ??= gameOverTitleText.color;
+            gameOverTitleText.color = titleColor ?? gameOverTitleBaseColor.Value; // avant le glitch, qui restaure cette couleur
         }
 
         if (gameOverSubtitleText != null)
@@ -578,9 +585,9 @@ public class ArcadeHUD : MonoBehaviour
     /// </summary>
     public void ShowDuoGameOver(int winner, int p1Score, int p2Score, int roundReached, bool isNewRecord)
     {
-        ShowGameOver(winner == 1 ? p1Score : p2Score, Mathf.Max(p1Score, p2Score), isNewRecord, GameModeInfo.GetTitle(GameMode.ClassicDuo), roundReached);
+        Color winnerColor = GameManager.PlayerColor(winner);
+        ShowGameOver(winner == 1 ? p1Score : p2Score, Mathf.Max(p1Score, p2Score), isNewRecord, GameModeInfo.GetTitle(GameMode.ClassicDuo), roundReached, winnerColor);
 
-        Color winnerColor = winner == 1 ? new Color(0f, 0.9f, 1f) : new Color(1f, 0.12f, 0.63f);
 
         if (gameOverTitleText != null)
         {

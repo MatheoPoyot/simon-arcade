@@ -162,6 +162,7 @@ public class JuiceController : MonoBehaviour
         flashCanvas.sortingOrder = 999;
 
         canvasGo.AddComponent<CanvasScaler>();
+        CreatePlayerGlow(canvasGo.transform); // avant le flash : le blackout la recouvre aussi
 
         GameObject imageGo = new GameObject("FlashImage");
         imageGo.transform.SetParent(canvasGo.transform, false);
@@ -173,6 +174,59 @@ public class JuiceController : MonoBehaviour
         rt.anchorMin = Vector2.zero;
         rt.anchorMax = Vector2.one;
         rt.sizeDelta = Vector2.zero;
+    }
+
+    private Image playerGlow;
+    private Color glowColor;
+    private float glowAlpha;
+    private bool glowOn;
+
+    /// <summary>
+    /// Duo : lueur néon sur les bords de l'écran, de la couleur du joueur dont c'est le tour (null : éteinte)
+    /// </summary>
+    public void SetPlayerGlow(Color? color)
+    {
+        glowOn = color.HasValue;
+        if (color.HasValue) glowColor = color.Value;
+    }
+
+    private void CreatePlayerGlow(Transform canvas)
+    {
+        // Bande lumineuse de 96 px sur chaque bord, découpée en 9 : même épaisseur quel que soit l'écran
+        const int band = 96, size = band * 2 + 2;
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+        var pixels = new Color[size * size];
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                int d = Mathf.Min(Mathf.Min(x, y), Mathf.Min(size - 1 - x, size - 1 - y));
+                float k = 1f - Mathf.Clamp01(d / (float)band);
+                pixels[y * size + x] = new Color(1f, 1f, 1f, d < 5 ? 1f : k * k * 0.85f); // filet net + halo
+            }
+        texture.SetPixels(pixels);
+        texture.Apply();
+
+        playerGlow = new GameObject("LueurJoueur", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+        playerGlow.transform.SetParent(canvas, false);
+        playerGlow.sprite = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0,
+            SpriteMeshType.FullRect, new Vector4(band, band, band, band));
+        playerGlow.type = Image.Type.Sliced;
+        playerGlow.fillCenter = false;
+        playerGlow.raycastTarget = false;
+        playerGlow.color = Color.clear;
+        RectTransform rt = playerGlow.rectTransform;
+        rt.anchorMin = Vector2.zero;
+        rt.anchorMax = Vector2.one;
+        rt.sizeDelta = Vector2.zero;
+    }
+
+    private void Update()
+    {
+        if (playerGlow == null) return;
+        // Apparition / disparition douce, puis légère respiration
+        glowAlpha = Mathf.MoveTowards(glowAlpha, glowOn ? 1f : 0f, Time.unscaledDeltaTime * 3f);
+        float pulse = 0.8f + 0.2f * Mathf.Sin(Time.unscaledTime * 4f);
+        playerGlow.color = new Color(glowColor.r, glowColor.g, glowColor.b, glowAlpha * pulse);
     }
 
     /// <summary>

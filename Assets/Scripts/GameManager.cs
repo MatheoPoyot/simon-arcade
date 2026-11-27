@@ -174,6 +174,9 @@ public class GameManager : MonoBehaviour
 
     private bool IsDuo => activeMode == GameMode.ClassicDuo;
 
+    /// <summary>Duo : rouge pour J1, bleu pour J2 (lueur des bords, statut, scores)</summary>
+    public static Color PlayerColor(int player) => player == 1 ? new Color(1f, 0.16f, 0.2f) : new Color(0.15f, 0.5f, 1f);
+
     // Les modes "classiques" gardent leur promesse de mémoire pure : pas de sabotage
     private bool SabotageAllowed => activeMode != GameMode.PureClassic && activeMode != GameMode.ClassicDuo;
 
@@ -369,6 +372,10 @@ public class GameManager : MonoBehaviour
 
     private void Update()
     {
+        if (JuiceController.Instance != null)
+            JuiceController.Instance.SetPlayerGlow(IsDuo && currentState != GameState.ModeSelect && currentState != GameState.GameOver
+                ? PlayerColor(currentPlayer) : (Color?)null);
+
         // 1. Navigation dans le Menu d'Accueil / Sélection des modes
         if (currentState == GameState.ModeSelect)
         {
@@ -737,7 +744,7 @@ public class GameManager : MonoBehaviour
         {
             if (IsDuo)
             {
-                Color playerColor = currentPlayer == 1 ? new Color(0f, 0.9f, 1f) : new Color(1f, 0.12f, 0.63f);
+                Color playerColor = PlayerColor(currentPlayer);
                 ArcadeHUD.Instance.ShowStatus($"JOUEUR {currentPlayer} : À VOUS !", playerColor);
                 ArcadeHUD.Instance.SetDuoScores(duoScores[0], duoScores[1], currentPlayer);
             }
