@@ -34,7 +34,8 @@ app.use('/api', (req, res, next) => {
 // ---------- Scores ----------
 
 function cleanTag(tag) {
-  const t = String(tag || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3);
+  // Même alphabet que la saisie du pseudo sur la borne (HighscoreNameInput) : lettres, chiffres, ♥ et _
+  const t = String(tag || '').toUpperCase().replace(/[^A-Z0-9♥_]/g, '').slice(0, 3);
   return t || '???';
 }
 
